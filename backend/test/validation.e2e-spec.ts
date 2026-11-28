@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { validationPipeOptions } from '../src/common/pipes/validation-options';
 import { Test } from '@nestjs/testing';
 import * as cookieParser from 'cookie-parser';
 import * as request from 'supertest';
@@ -19,13 +20,7 @@ describe('Validation (e2e)', () => {
       origin: 'http://localhost:5173',
       credentials: true,
     });
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(new ValidationPipe(validationPipeOptions));
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
   });
