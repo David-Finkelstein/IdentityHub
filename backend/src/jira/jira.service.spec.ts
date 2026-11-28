@@ -2,7 +2,7 @@ import { Severity } from '@prisma/client';
 import { AxiosError } from 'axios';
 import { adfToPlainText, plainTextToAdf } from './jira.adf';
 import { mapAxiosJiraError } from './jira.errors';
-import { severityToPriority } from './jira-priority';
+import { severityLabels, severityToPriority } from './jira-priority';
 import { JiraHttpClient } from './jira-http.client';
 import { JiraService } from './jira.service';
 
@@ -67,6 +67,25 @@ describe('JiraService', () => {
       assigneeAccountId: 'acc-123',
     });
     expect(payload.fields.assignee).toEqual({ accountId: 'acc-123' });
+  });
+
+  it('builds browse URL without trailing slash on site', () => {
+    expect(
+      service.buildIssueUrl('https://example.atlassian.net/', 'SEC-42'),
+    ).toBe('https://example.atlassian.net/browse/SEC-42');
+  });
+
+  it('adds severity labels on create payload', () => {
+    const payload = service.buildCreatePayload(
+      {
+        projectKey: 'SEC',
+        title: 'Test',
+        description: 'details',
+        severity: Severity.CRITICAL,
+      },
+      true,
+    );
+    expect(payload.fields.labels).toEqual(severityLabels(Severity.CRITICAL));
   });
 
   it.each([

@@ -1,4 +1,4 @@
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, NotFoundException } from '@nestjs/common';
 import { Severity } from '@prisma/client';
 import { Test } from '@nestjs/testing';
 import { JiraIntegrationService } from '../jira/jira-integration.service';
@@ -13,6 +13,7 @@ describe('TicketsService', () => {
       count: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
     },
   };
@@ -28,6 +29,10 @@ describe('TicketsService', () => {
     fetchIssue: jest.fn(),
     listIssueComments: jest.fn(),
     addIssueComment: jest.fn(),
+    createIssue: jest.fn(),
+    buildIssueUrl: jest.fn(
+      (site: string, key: string) => `${site}/browse/${key}`,
+    ),
   };
 
   beforeEach(async () => {
@@ -214,6 +219,65 @@ describe('TicketsService', () => {
       'Update posted',
     );
     expect(created.body).toBe('Update posted');
+  });
+
+  it('creates a ticket in Jira and persists locally', async () => {
+    jira.createIssue.mockResolvedValue({ id: '100', key: 'SEC-9', self: 'x' });
+    prisma.ticket.create.mockResolvedValue({
+      ...sampleTicket,
+      id: 'new',
+      jiraIssueKey: 'SEC-9',
+    });
+
+    const created = await service.create('u1', {
+      projectKey: 'SEC',
+      title: 'New finding',
+      description: 'Details',
+      severity: Severity.HIGH,
+    });
+
+    expect(jira.createIssue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        projectKey: 'SEC',
+        title: 'New finding',
+        severity: Severity.HIGH,
+      }),
+    );
+    expect(prisma.ticket.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'u1',
+        jiraIssueKey: 'SEC-9',
+        status: 'To Do',
+      }),
+    });
+    expect(created.jiraIssueKey).toBe('SEC-9');
+  });
+
+  it('throws when ticket is not owned', async () => {
+    prisma.ticket.findFirst.mockResolvedValue(null);
+    await expect(service.getById('u1', 'missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('returns empty list without calling Jira when no tickets', async () => {
+    prisma.ticket.count.mockResolvedValue(0);
+    prisma.ticket.findMany.mockResolvedValue([]);
+
+    const result = await service.list('u1', { projectKey: 'SEC' });
+
+    expect(result.items).toEqual([]);
+    expect(jira.fetchIssueStatuses).not.toHaveBeenCalled();
+  });
+
+  it('wraps non-HTTP Jira failures when loading comments', async () => {
+    prisma.ticket.findFirst.mockResolvedValue(sampleTicket);
+    jira.listIssueComments.mockRejectedValue(new Error('timeout'));
+
+    await expect(service.listComments('u1', 't1')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
   });
 
   it('throws 502 when Jira status sync fails', async () => {
