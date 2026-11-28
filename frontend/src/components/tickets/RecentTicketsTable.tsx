@@ -4,11 +4,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
-import { Loader2, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
+import { LayoutList, Loader2, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, type PaginatedTickets } from '../../api/client';
+import { useAuth } from '../../hooks/useAuth';
 import { SeverityBadge } from './severity';
 
 type SortBy = 'createdAt' | 'severity' | 'status';
@@ -18,13 +19,32 @@ type Props = {
 };
 
 export function RecentTicketsTable({ projectKey }: Props) {
+  const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortBy>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [staleError, setStaleError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const query = useQuery({
+  const projects = useQuery({
+    queryKey: ['jira', 'projects'],
+    queryFn: async () => {
+      const { data } = await api.get<{ key: string; name: string }[]>('/jira/projects');
+      return data;
+    },
+    enabled: !!user?.hasJiraIntegration,
+    staleTime: 60_000,
+  });
+
+  const projectLabel =
+    projects.data?.find((p) => p.key === projectKey)?.name ?? null;
+
+  useEffect(() => {
+    setPage(1);
+    setStaleError(null);
+  }, [projectKey]);
+
+  const ticketsQuery = useQuery({
     queryKey: ['tickets', projectKey, page, sortBy, sortOrder],
     queryFn: async () => {
       try {
@@ -57,8 +77,15 @@ export function RecentTicketsTable({ projectKey }: Props) {
     retry: false,
   });
 
-  const data = query.data;
-  const isInitialLoading = query.isLoading && !data;
+  const data = ticketsQuery.data;
+  const isInitialLoading = ticketsQuery.isLoading && !data;
+  const loadFailed = ticketsQuery.isError && !data;
+
+  const loadErrorMessage =
+    ticketsQuery.error && isAxiosError(ticketsQuery.error)
+      ? ((ticketsQuery.error.response?.data as { message?: string })?.message ??
+        'Failed to load tickets')
+      : 'Failed to load tickets';
 
   const toggleSort = (col: SortBy) => {
     if (sortBy === col) {
@@ -70,143 +97,227 @@ export function RecentTicketsTable({ projectKey }: Props) {
     setPage(1);
   };
 
-  if (!projectKey) {
-    return (
-      <p className="text-sm text-[var(--color-muted)]">Select a project to view recent tickets.</p>
-    );
-  }
+  const scopeHint = !projectKey
+    ? 'Select a project in the form to load tickets for that Jira space.'
+    : projectLabel
+      ? `${projectLabel} (${projectKey}) — statuses refresh from Jira on load and when you click Refresh.`
+      : `${projectKey} — statuses refresh from Jira on load and when you click Refresh.`;
 
   return (
-    <section className="glass-panel p-6 lg:min-h-[28rem]">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="label-text">Pipeline</p>
-          <h2 className="display-title mt-1 text-xl font-semibold text-white">
-            Recent tickets · NHI Findings
-          </h2>
+    <section className="glass-panel flex h-full flex-col p-6 lg:min-h-[28rem]">
+      <div className="flex items-start justify-between gap-4 border-b border-white/8 pb-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="shrink-0 rounded-xl border border-cyan-400/25 bg-cyan-400/10 p-2.5">
+            <LayoutList className="h-5 w-5 text-cyan-200" strokeWidth={2} />
+          </div>
+          <div className="min-w-0">
+            <p className="label-text">Pipeline</p>
+            <h2 className="display-title mt-0.5 text-xl font-semibold text-white">
+              Recent tickets · NHI Findings
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--color-muted)]">{scopeHint}</p>
+          </div>
         </div>
-        <button type="button" onClick={() => query.refetch()} className="btn-ghost">
-          <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
+        <button
+          type="button"
+          onClick={() => ticketsQuery.refetch()}
+          disabled={!projectKey}
+          className="btn-ghost shrink-0 disabled:opacity-40"
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${ticketsQuery.isFetching ? 'animate-spin' : ''}`}
+          />
           Refresh
         </button>
       </div>
 
       {staleError && (
-        <div className="alert-stale mt-4 flex flex-wrap items-center justify-between gap-2" role="alert">
+        <div
+          className="alert-stale mt-4 flex flex-wrap items-center justify-between gap-2"
+          role="alert"
+        >
           <span>Stale · Failed to refresh from Jira ({staleError})</span>
-          <button type="button" className="link-accent font-medium" onClick={() => query.refetch()}>
+          <button
+            type="button"
+            className="link-accent font-medium"
+            onClick={() => ticketsQuery.refetch()}
+          >
             Retry
           </button>
         </div>
       )}
 
-      <div className={`mt-4 overflow-x-auto ${staleError ? 'opacity-75' : ''}`}>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>
-                <SortHeader label="Severity" onClick={() => toggleSort('severity')} />
-              </th>
-              <th>Title</th>
-              <th>
-                <SortHeader label="Created" onClick={() => toggleSort('createdAt')} />
-              </th>
-              <th>
-                <SortHeader label="Status" onClick={() => toggleSort('status')} />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {isInitialLoading && <SkeletonRows />}
-            {!isInitialLoading && !data?.items.length && (
-              <tr>
-                <td colSpan={4} className="py-12 text-center">
-                  <p className="text-[var(--color-muted)]">No tickets yet for this project</p>
-                  <button
-                    type="button"
-                    className="link-accent mt-3 text-sm font-medium"
-                    onClick={() =>
-                      document.getElementById('ticket-title-input')?.focus()
-                    }
-                  >
-                    Create your first finding →
-                  </button>
-                </td>
-              </tr>
-            )}
-            {data?.items.map((ticket) => (
-              <tr key={ticket.id}>
-                <td>
-                  <SeverityBadge severity={ticket.severity} />
-                </td>
-                <td className="font-medium text-white">
-                  <Link
-                    to={`/tickets/${ticket.id}`}
-                    className="hover:text-[var(--color-accent)]"
-                  >
-                    {ticket.title}
-                  </Link>
-                </td>
-                <td
-                  className="text-[var(--color-muted)]"
-                  title={new Date(ticket.createdAt).toLocaleString()}
-                >
-                  {formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}
-                </td>
-                <td>
-                  <span className="pill-muted">{ticket.status}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {query.isFetching && data && (
-          <div className="sr-only">
-            <Loader2 data-testid="hidden-spinner" />
-          </div>
-        )}
-      </div>
+      {loadFailed && (
+        <div className="alert-error mt-4 flex flex-wrap items-center justify-between gap-2" role="alert">
+          <span>{loadErrorMessage}</span>
+          <button
+            type="button"
+            className="link-accent font-medium"
+            onClick={() => ticketsQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
-      {data && data.total > 0 && (
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-muted)]">
-          <span>
-            Rows {(data.page - 1) * data.limit + 1}–
-            {Math.min(data.page * data.limit, data.total)} of {data.total} · sorted by{' '}
-            {sortBy === 'createdAt' ? 'Created' : sortBy.charAt(0).toUpperCase() + sortBy.slice(1)}
-            , {sortOrder === 'desc' ? 'newest first' : 'oldest first'}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-              className="btn-ghost disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={page * data.limit >= data.total}
-              onClick={() => setPage((p) => p + 1)}
-              className="btn-ghost disabled:opacity-40"
-            >
-              Next
-            </button>
+      {!projectKey ? (
+        <div className="mt-8 flex flex-1 flex-col items-center justify-center py-12 text-center">
+          <p className="text-[var(--color-muted)]">No project selected yet</p>
+          <p className="mt-2 max-w-sm text-sm text-[var(--color-muted)]">
+            Pick a project above to see findings filed through IdentityHub for that key.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div
+            className={`mt-4 flex-1 overflow-x-auto ${staleError ? 'opacity-75' : ''}`}
+          >
+            <table className="data-table">
+              <colgroup>
+                <col className="w-28" />
+                <col />
+                <col className="w-32" />
+                <col className="w-28" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th className="whitespace-nowrap">
+                    <SortHeader
+                      label="Severity"
+                      active={sortBy === 'severity'}
+                      order={sortOrder}
+                      onClick={() => toggleSort('severity')}
+                    />
+                  </th>
+                  <th>
+                    <span className="data-table__th-label">Title</span>
+                  </th>
+                  <th className="whitespace-nowrap">
+                    <SortHeader
+                      label="Created"
+                      active={sortBy === 'createdAt'}
+                      order={sortOrder}
+                      onClick={() => toggleSort('createdAt')}
+                    />
+                  </th>
+                  <th className="whitespace-nowrap">
+                    <SortHeader
+                      label="Status"
+                      active={sortBy === 'status'}
+                      order={sortOrder}
+                      onClick={() => toggleSort('status')}
+                    />
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {isInitialLoading && <SkeletonRows />}
+                {!isInitialLoading && !loadFailed && !data?.items.length && (
+                  <tr>
+                    <td colSpan={4} className="py-12 text-center">
+                      <p className="text-[var(--color-muted)]">No tickets yet for this project</p>
+                      <button
+                        type="button"
+                        className="link-accent mt-3 text-sm font-medium"
+                        onClick={() =>
+                          document.getElementById('ticket-title-input')?.focus()
+                        }
+                      >
+                        Create your first finding →
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {data?.items.map((ticket) => (
+                  <tr key={ticket.id}>
+                    <td className="whitespace-nowrap align-middle">
+                      <SeverityBadge severity={ticket.severity} />
+                    </td>
+                    <td className="max-w-[14rem] font-medium text-white sm:max-w-xs">
+                      <Link
+                        to={`/tickets/${ticket.id}`}
+                        className="line-clamp-2 hover:text-[var(--color-accent)]"
+                      >
+                        {ticket.title}
+                      </Link>
+                    </td>
+                    <td
+                      className="whitespace-nowrap text-[var(--color-muted)]"
+                      title={new Date(ticket.createdAt).toLocaleString()}
+                    >
+                      {formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}
+                    </td>
+                    <td className="whitespace-nowrap align-middle">
+                      <span className="pill-muted">{ticket.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {ticketsQuery.isFetching && data && (
+              <div className="sr-only">
+                <Loader2 data-testid="hidden-spinner" />
+              </div>
+            )}
           </div>
-        </footer>
+
+          {data && data.total > 0 && (
+            <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-5 text-sm text-[var(--color-muted)]">
+              <span>
+                Rows {(data.page - 1) * data.limit + 1}–
+                {Math.min(data.page * data.limit, data.total)} of {data.total} · sorted by{' '}
+                {sortBy === 'createdAt' ? 'Created' : sortBy.charAt(0).toUpperCase() + sortBy.slice(1)}
+                , {sortOrder === 'desc' ? 'newest first' : 'oldest first'}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                  className="btn-ghost disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page * data.limit >= data.total}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="btn-ghost disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </footer>
+          )}
+        </>
       )}
     </section>
   );
 }
 
-function SortHeader({ label, onClick }: { label: string; onClick: () => void }) {
+function SortHeader({
+  label,
+  active,
+  order,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  order: 'asc' | 'desc';
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="text-[var(--color-muted)] transition hover:text-white"
+      className={`data-table__sort-btn ${active ? 'data-table__sort-btn--active' : ''}`}
     >
       {label}
+      {active && (
+        <span className="text-[0.625rem] normal-case opacity-80" aria-hidden>
+          {order === 'desc' ? '↓' : '↑'}
+        </span>
+      )}
     </button>
   );
 }

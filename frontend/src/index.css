@@ -238,6 +238,7 @@
 
   .data-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
     font-size: 0.875rem;
@@ -251,6 +252,40 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--color-muted);
+    text-align: left;
+    vertical-align: bottom;
+  }
+
+  .data-table__th-label {
+    display: block;
+    line-height: 1.25;
+  }
+
+  .data-table__sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    line-height: 1.25;
+    color: var(--color-muted);
+    transition: color 0.12s ease;
+  }
+
+  .data-table__sort-btn:hover {
+    color: #fff;
+  }
+
+  .data-table__sort-btn--active {
+    color: #fff;
   }
 
   .data-table tbody tr {
