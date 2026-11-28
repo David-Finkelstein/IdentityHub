@@ -68,10 +68,80 @@ describe('TicketsService', () => {
       where: { userId: 'u1', jiraProjectKey: 'SEC' },
     });
     expect(prisma.ticket.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 10, take: 10 }),
+      expect.objectContaining({
+        skip: 10,
+        take: 10,
+        orderBy: { createdAt: 'desc' },
+      }),
     );
     expect(result.total).toBe(27);
     expect(result.page).toBe(2);
+  });
+
+  it('paginates by severity after sorting the full project set', async () => {
+    const tickets = [
+      { ...sampleTicket, id: 'low', severity: Severity.LOW, jiraIssueKey: 'SEC-1' },
+      {
+        ...sampleTicket,
+        id: 'high',
+        severity: Severity.HIGH,
+        jiraIssueKey: 'SEC-2',
+      },
+      {
+        ...sampleTicket,
+        id: 'crit',
+        severity: Severity.CRITICAL,
+        jiraIssueKey: 'SEC-3',
+      },
+    ];
+    prisma.ticket.count.mockResolvedValue(3);
+    prisma.ticket.findMany.mockResolvedValue(tickets);
+    jira.fetchIssueStatuses.mockResolvedValue(
+      new Map([
+        ['SEC-1', 'To Do'],
+        ['SEC-2', 'To Do'],
+        ['SEC-3', 'To Do'],
+      ]),
+    );
+
+    const result = await service.list('u1', {
+      projectKey: 'SEC',
+      page: 1,
+      limit: 2,
+      sortBy: 'severity',
+      sortOrder: 'desc',
+    });
+
+    expect(prisma.ticket.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', jiraProjectKey: 'SEC' },
+    });
+    expect(prisma.ticket.findMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ skip: expect.anything() }),
+    );
+    expect(result.items.map((t) => t.id)).toEqual(['crit', 'high']);
+  });
+
+  it('orders status sorts in the database before pagination', async () => {
+    prisma.ticket.count.mockResolvedValue(12);
+    prisma.ticket.findMany.mockResolvedValue([sampleTicket]);
+    jira.fetchIssueStatuses.mockResolvedValue(new Map([['SEC-1', 'Done']]));
+    prisma.ticket.update.mockResolvedValue({ ...sampleTicket, status: 'Done' });
+
+    await service.list('u1', {
+      projectKey: 'SEC',
+      page: 2,
+      limit: 5,
+      sortBy: 'status',
+      sortOrder: 'asc',
+    });
+
+    expect(prisma.ticket.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 5,
+        take: 5,
+        orderBy: { status: 'asc' },
+      }),
+    );
   });
 
   it('returns ticket detail merged with Jira fields', async () => {

@@ -63,12 +63,23 @@ export class TicketsService {
     };
 
     const total = await this.prisma.ticket.count({ where });
-    let items = await this.prisma.ticket.findMany({
-      where,
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: this.buildOrderBy(sortBy, sortOrder),
-    });
+
+    let items: Awaited<ReturnType<typeof this.prisma.ticket.findMany>>;
+    if (sortBy === 'severity') {
+      const all = await this.prisma.ticket.findMany({ where });
+      const sorted = [...all].sort((a, b) => {
+        const cmp = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
+        return sortOrder === 'asc' ? cmp : -cmp;
+      });
+      items = sorted.slice((page - 1) * limit, page * limit);
+    } else {
+      items = await this.prisma.ticket.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: this.buildOrderBy(sortBy, sortOrder),
+      });
+    }
 
     try {
       items = await this.syncStatuses(userId, items);
@@ -82,13 +93,6 @@ export class TicketsService {
       });
     }
 
-    if (sortBy === 'severity') {
-      items = [...items].sort((a, b) => {
-        const cmp =
-          SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
-        return sortOrder === 'asc' ? cmp : -cmp;
-      });
-    }
     if (sortBy === 'status') {
       items = [...items].sort((a, b) => {
         const cmp = a.status.localeCompare(b.status);
@@ -191,13 +195,13 @@ export class TicketsService {
   }
 
   private buildOrderBy(
-    sortBy: string,
+    sortBy: 'createdAt' | 'severity' | 'status',
     sortOrder: 'asc' | 'desc',
   ): Prisma.TicketOrderByWithRelationInput {
-    if (sortBy === 'createdAt') {
-      return { createdAt: sortOrder };
+    if (sortBy === 'status') {
+      return { status: sortOrder };
     }
-    return { createdAt: 'desc' };
+    return { createdAt: sortOrder };
   }
 
   private async syncStatuses(
