@@ -7,7 +7,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { isAxiosError } from 'axios';
-import { api, PaginatedTickets } from '../../api/client';
+import { api, type PaginatedTickets } from '../../api/client';
 import { SeverityBadge } from './severity';
 
 type SortBy = 'createdAt' | 'severity' | 'status';
@@ -71,52 +71,46 @@ export function RecentTicketsTable({ projectKey }: Props) {
 
   if (!projectKey) {
     return (
-      <p className="text-sm text-slate-600">Select a project to view recent tickets.</p>
+      <p className="text-sm text-[var(--color-muted)]">Select a project to view recent tickets.</p>
     );
   }
 
   return (
-    <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="glass-panel p-6 lg:min-h-[28rem]">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Recent tickets · NHI Findings
-        </h2>
-        <button
-          type="button"
-          onClick={() => query.refetch()}
-          className="inline-flex items-center gap-2 text-sm text-slate-700"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`}
-          />
+        <div>
+          <p className="label-text">Pipeline</p>
+          <h2 className="display-title mt-1 text-xl font-semibold text-white">
+            Recent tickets · NHI Findings
+          </h2>
+        </div>
+        <button type="button" onClick={() => query.refetch()} className="btn-ghost">
+          <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
 
       {staleError && (
-        <div
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-          role="alert"
-        >
+        <div className="alert-stale mt-4 flex flex-wrap items-center justify-between gap-2" role="alert">
           <span>Stale · Failed to refresh from Jira ({staleError})</span>
-          <button type="button" className="underline" onClick={() => query.refetch()}>
+          <button type="button" className="link-accent font-medium" onClick={() => query.refetch()}>
             Retry
           </button>
         </div>
       )}
 
-      <div className={`mt-4 overflow-x-auto ${staleError ? 'opacity-80' : ''}`}>
-        <table className="w-full text-left text-sm">
+      <div className={`mt-4 overflow-x-auto ${staleError ? 'opacity-75' : ''}`}>
+        <table className="data-table">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-600">
-              <th className="py-2">
+            <tr>
+              <th>
                 <SortHeader label="Severity" onClick={() => toggleSort('severity')} />
               </th>
-              <th className="py-2">Title</th>
-              <th className="py-2">
+              <th>Title</th>
+              <th>
                 <SortHeader label="Created" onClick={() => toggleSort('createdAt')} />
               </th>
-              <th className="py-2">
+              <th>
                 <SortHeader label="Status" onClick={() => toggleSort('status')} />
               </th>
             </tr>
@@ -125,11 +119,11 @@ export function RecentTicketsTable({ projectKey }: Props) {
             {isInitialLoading && <SkeletonRows />}
             {!isInitialLoading && !data?.items.length && (
               <tr>
-                <td colSpan={4} className="py-10 text-center text-slate-600">
-                  <p>No tickets yet for this project</p>
+                <td colSpan={4} className="py-12 text-center">
+                  <p className="text-[var(--color-muted)]">No tickets yet for this project</p>
                   <button
                     type="button"
-                    className="mt-2 text-sm font-medium text-slate-900 underline"
+                    className="link-accent mt-3 text-sm font-medium"
                     onClick={() =>
                       document.getElementById('ticket-title-input')?.focus()
                     }
@@ -140,30 +134,28 @@ export function RecentTicketsTable({ projectKey }: Props) {
               </tr>
             )}
             {data?.items.map((ticket) => (
-              <tr key={ticket.id} className="border-b border-slate-100">
-                <td className="py-3">
+              <tr key={ticket.id}>
+                <td>
                   <SeverityBadge severity={ticket.severity} />
                 </td>
-                <td className="py-3 font-medium">
+                <td className="font-medium text-white">
                   <a
                     href={ticket.jiraUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-slate-900 hover:underline"
+                    className="hover:text-[var(--color-accent)]"
                   >
                     {ticket.title}
                   </a>
                 </td>
                 <td
-                  className="py-3 text-slate-600"
+                  className="text-[var(--color-muted)]"
                   title={new Date(ticket.createdAt).toLocaleString()}
                 >
                   {formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}
                 </td>
-                <td className="py-3">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">
-                    {ticket.status}
-                  </span>
+                <td>
+                  <span className="pill-muted">{ticket.status}</span>
                 </td>
               </tr>
             ))}
@@ -177,7 +169,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
       </div>
 
       {data && data.total > 0 && (
-        <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-muted)]">
           <span>
             Rows {(data.page - 1) * data.limit + 1}–
             {Math.min(data.page * data.limit, data.total)} of {data.total} · sorted by{' '}
@@ -189,7 +181,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => p - 1)}
-              className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+              className="btn-ghost disabled:opacity-40"
             >
               Previous
             </button>
@@ -197,7 +189,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
               type="button"
               disabled={page * data.limit >= data.total}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+              className="btn-ghost disabled:opacity-40"
             >
               Next
             </button>
@@ -210,7 +202,11 @@ export function RecentTicketsTable({ projectKey }: Props) {
 
 function SortHeader({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="font-medium hover:text-slate-900">
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-[var(--color-muted)] transition hover:text-white"
+    >
       {label}
     </button>
   );
@@ -221,17 +217,17 @@ function SkeletonRows() {
     <>
       {Array.from({ length: 5 }).map((_, i) => (
         <tr key={i} data-testid="skeleton-row">
-          <td className="py-3">
-            <div className="h-5 w-16 animate-pulse rounded-full bg-slate-200" />
+          <td>
+            <div className="h-5 w-16 rounded-full shimmer" />
           </td>
-          <td className="py-3">
-            <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
+          <td>
+            <div className="h-4 w-48 rounded shimmer" />
           </td>
-          <td className="py-3">
-            <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
+          <td>
+            <div className="h-4 w-24 rounded shimmer" />
           </td>
-          <td className="py-3">
-            <div className="h-5 w-20 animate-pulse rounded-full bg-slate-200" />
+          <td>
+            <div className="h-5 w-20 rounded-full shimmer" />
           </td>
         </tr>
       ))}

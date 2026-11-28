@@ -28,7 +28,7 @@ describe('JiraConnectForm', () => {
     );
     render(
       <QueryClientProvider client={client}>
-        <JiraConnectForm />
+        <JiraConnectForm mode="onboarding" />
       </QueryClientProvider>,
     );
     await userEvent.type(screen.getByPlaceholderText(/atlassian.net/i), 'https://x.atlassian.net');

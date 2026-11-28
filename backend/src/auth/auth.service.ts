@@ -72,7 +72,9 @@ export class AuthService {
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { jiraIntegration: { select: { id: true, siteUrl: true } } },
+      include: {
+        jiraIntegration: { select: { id: true, siteUrl: true, jiraEmail: true } },
+      },
     });
     if (!user) {
       throw new UnauthorizedException();
@@ -83,6 +85,7 @@ export class AuthService {
       name: user.name,
       hasJiraIntegration: !!user.jiraIntegration,
       jiraSiteUrl: user.jiraIntegration?.siteUrl ?? null,
+      jiraEmail: user.jiraIntegration?.jiraEmail ?? null,
     };
   }
 }

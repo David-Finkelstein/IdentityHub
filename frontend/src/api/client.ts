@@ -14,6 +14,7 @@ export type MeResponse = {
   name: string | null;
   hasJiraIntegration: boolean;
   jiraSiteUrl?: string | null;
+  jiraEmail?: string | null;
 };
 
 export type Ticket = {

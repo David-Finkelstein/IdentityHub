@@ -5,6 +5,10 @@
     "backend",
     "frontend"
   ],
+  "dependencies": {
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1"
+  },
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "test:cov": "npm run test:cov --workspace=backend && npm run test:cov --workspace=frontend",

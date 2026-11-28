@@ -1,4 +1,4 @@
-import { api, MeResponse } from './client';
+import { api, type MeResponse } from './client';
 
 export async function login(email: string, password: string) {
   const { data } = await api.post<MeResponse>('/auth/login', { email, password });
