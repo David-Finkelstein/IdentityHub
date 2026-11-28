@@ -76,11 +76,3 @@ model ApiKey {
 
   @@index([userId])
 }
-
-model BlogDigestLog {
-  id            String   @id @default(uuid())
-  postUrl       String   @unique
-  postTitle     String
-  jiraIssueKey  String
-  createdAt     DateTime @default(now())
-}

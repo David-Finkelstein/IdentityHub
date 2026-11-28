@@ -41,19 +41,10 @@ npm run test:e2e      # backend Supertest
 npm run test:cov      # coverage reports
 ```
 
-Backend only:
-
-```bash
-cd backend && npm run digest:run   # manual NHI blog digest job
-```
-
-Set `ENABLE_BLOG_DIGEST_CRON=true` plus `BLOG_DIGEST_USER_ID`, `BLOG_DIGEST_PROJECT_KEY`, and `LLM_API_KEY` to enable scheduled digests.
-
 ## Known limitations
 
 - Jira issue type is fixed to **Task**; projects without Task on the create screen may fail until mapped.
 - Live status sync depends on Jira search/JQL; a `502` returns cached rows for stale UI.
-- Blog digest HTML parsing targets oasis.security/blog structure; RSS-first enhancement possible.
 
 ## Trade-offs
 
