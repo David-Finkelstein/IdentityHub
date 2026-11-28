@@ -466,7 +466,7 @@ flowchart TD
 
 ### Phase 1 — Scaffolding and database
 
-* [] **T01 — Monorepo, Postgres, NestJS backend, and Vite frontend scaffolds**
+* [x] **T01 — Monorepo, Postgres, NestJS backend, and Vite frontend scaffolds**
 
   * **Commit:** `chore: scaffold monorepo, Postgres, backend, and frontend`
   * **Depends on:** —
@@ -476,7 +476,7 @@ flowchart TD
     * `frontend/` with Vite, React 18, TypeScript, Tailwind, Vitest, React Testing Library, and MSW installed. App shell renders a placeholder page. No feature UI yet.
   * **Done when:** `docker compose up -d` starts Postgres and env templates list every secret later tasks read; `npm run start:dev` in `backend/` boots and `npm test` runs an empty or smoke suite there; `npm run dev` in `frontend/` serves the placeholder and `npm test` runs in `frontend/`.
 
-* [ ] **T04 — Prisma schema, migration, and seed**
+* [x] **T04 — Prisma schema, migration, and seed**
 
   * **Commit:** `feat: add Prisma schema, initial migration, and demo users`
   * **Depends on:** T01
@@ -485,21 +485,21 @@ flowchart TD
 
 ### Phase 2 — Auth and security foundation
 
-* [ ] **T05 — AES-256-GCM crypto service**
+* [x] **T05 — AES-256-GCM crypto service**
 
   * **Commit:** `feat: encrypt secrets at rest with AES-256-GCM`
   * **Depends on:** T04
   * **Scope:** `backend/src/crypto/`. Encrypt and decrypt using `ENCRYPTION_KEY`. Unique IV per call. Ciphertext format `iv:authTag:ciphertext`.
   * **Done when:** Unit tests cover round-trip, unique IVs, and rejection of tampered ciphertext or auth tags.
 
-* [ ] **T06 — Global validation, CORS, and exception filter**
+* [x] **T06 — Global validation, CORS, and exception filter**
 
   * **Commit:** `feat: add global validation, CORS, and exception filter`
   * **Depends on:** T01
   * **Scope:** Global `ValidationPipe` (`class-validator` / `class-transformer`), CORS with `credentials: true`, and a filter that returns structured field errors for `400`.
   * **Done when:** An invalid body returns field-level `400` JSON and credentialed browser origins are allowed.
 
-* [ ] **T07 — Cookie auth**
+* [x] **T07 — Cookie auth**
 
   * **Commit:** `feat: add register, login, logout, and current-user cookie auth`
   * **Depends on:** T05, T06
@@ -508,42 +508,42 @@ flowchart TD
 
 ### Phase 3 — Jira integration and tickets
 
-* [ ] **T08 — Jira connect and disconnect**
+* [x] **T08 — Jira connect and disconnect**
 
   * **Commit:** `feat: connect and disconnect a user's Jira site`
   * **Depends on:** T07
   * **Scope:** `POST /api/jira/connect` with `{ siteUrl, jiraEmail, apiToken }`. Verify via Jira `GET /rest/api/3/myself` before save; `400`/`401` on bad URL or credentials. Encrypt the token and upsert `JiraIntegration`. `DELETE /api/jira/disconnect`. Responses expose connection status, `siteUrl`, and `jiraEmail` only.
   * **Done when:** Invalid credentials are rejected before write, a valid connect round-trips through encryption, and disconnect removes the row for the current user only.
 
-* [ ] **T09 — Jira project search**
+* [x] **T09 — Jira project search**
 
   * **Commit:** `feat: list Jira projects for the connected user`
   * **Depends on:** T08
   * **Scope:** `GET /api/jira/projects` proxies `GET /rest/api/3/project/search` with the decrypted token.
   * **Done when:** The endpoint returns projects for the caller and `412` (or the plan's clear error) when Jira is not connected.
 
-* [ ] **T10 — Jira issue creation**
+* [x] **T10 — Jira issue creation**
 
   * **Commit:** `feat: create Jira issues with ADF and severity mapping`
   * **Depends on:** T08
   * **Scope:** `JiraService` create-issue path. Plain text → Atlassian Document Format. `Severity` maps to Jira priority (Highest / High / Medium / Low) with a fallback when the create screen has no priority field. Labels `identityhub`, `nhi-finding`, `severity-<level>`. Map Jira `401` / `404` / `429` / `5xx` to clear application errors.
   * **Done when:** Unit tests cover ADF shape, priority mapping, the priority fallback, and those four upstream error mappings. HTTP client is mocked.
 
-* [ ] **T11 — Ticket create and list**
+* [x] **T11 — Ticket create and list**
 
   * **Commit:** `feat: create tickets and list them with sort and pagination`
   * **Depends on:** T09, T10
   * **Scope:** `POST /api/tickets` with `{ projectKey, title, description, severity }` creates the Jira issue, then stores `Ticket` (including `jiraUrl`). `GET /api/tickets` requires `projectKey` and supports `page` (default 1), `limit` (default 10), `sortBy` (`createdAt` | `severity` | `status`), `sortOrder` (`asc` | `desc`). Every query filters `userId` from the guard.
   * **Done when:** Unit tests cover pagination, each sort field, and a second user seeing none of the first user's rows. Status still comes from the local cache (live sync is T12).
 
-* [ ] **T12 — Live Jira status sync**
+* [x] **T12 — Live Jira status sync**
 
   * **Commit:** `feat: refresh ticket status from Jira on list`
   * **Depends on:** T11
   * **Scope:** On `GET /api/tickets`, load the page of keys from Prisma, then `POST /rest/api/3/search/jql` with `issuekey in (...)` and `fields=status`. Update the cached `status` (`To Do`, `In Progress`, `Done`) and return `{ items, total, page, limit }`. If Jira is unreachable, respond `502` with a structured message so the UI can keep the last list and mark it stale.
   * **Done when:** Unit tests show statuses written back on success and a structured `502` on upstream failure, with no cross-user updates.
 
-* [ ] **T13 — Multi-tenancy isolation tests**
+* [x] **T13 — Multi-tenancy isolation tests**
 
   * **Commit:** `test: isolate Jira data and tickets per user`
   * **Depends on:** T12
@@ -552,14 +552,14 @@ flowchart TD
 
 ### Phase 4 — External REST API and API keys
 
-* [ ] **T14 — API keys and guard**
+* [x] **T14 — API keys and guard**
 
   * **Commit:** `feat: issue, list, and revoke API keys`
   * **Depends on:** T07
   * **Scope:** `GET /api/api-keys`, `POST /api/api-keys`, `DELETE /api/api-keys/:id`. Generate `ih_live_<32_bytes_hex>`, return plaintext once, store SHA-256 in `keyHash` and an 8-character `keyPrefix`. `ApiKeyGuard` reads `X-API-Key`, compares the hash in constant time, updates `lastUsedAt`, and rejects missing, malformed, unknown, or revoked keys with `401`. List returns name, prefix, `lastUsedAt`, `createdAt` for active keys only.
   * **Done when:** Guard unit tests cover accept, `lastUsedAt` update, and each rejection case. A user cannot revoke another user's key (covered here or extended in T15).
 
-* [ ] **T15 — Public ticket API and Swagger**
+* [x] **T15 — Public ticket API and Swagger**
 
   * **Commit:** `feat: add the API-key ticket endpoint and OpenAPI docs`
   * **Depends on:** T10, T13, T14
@@ -568,49 +568,49 @@ flowchart TD
 
 ### Phase 5 — Frontend
 
-* [ ] **T16 — Frontend shell**
+* [x] **T16 — Frontend shell**
 
   * **Commit:** `feat: add the API client, query cache, and app shell`
   * **Depends on:** T01, T07
   * **Scope:** `frontend/src/api/` typed client (credentials included), TanStack Query provider, auth session hook against `GET /api/auth/me`, route guard sending anonymous users to `/login`, layout frame (navbar slot, user menu slot). No feature forms yet.
   * **Done when:** An authenticated session stays on the dashboard route and a missing session lands on `/login`.
 
-* [ ] **T17 — Login and register pages**
+* [x] **T17 — Login and register pages**
 
   * **Commit:** `feat: add login and register pages`
   * **Depends on:** T16
   * **Scope:** `/login` and `/register`. React Hook Form + Zod, inline validation, error banner (including "Invalid email or password"). Logout returns to `/login` with a clean session.
   * **Done when:** `LoginPage` tests cover the error banner, redirect when unauthenticated, and a clean state after logout.
 
-* [ ] **T18 — Jira connection UI**
+* [x] **T18 — Jira connection UI**
 
   * **Commit:** `feat: add Jira onboarding and connection status`
   * **Depends on:** T08, T16
   * **Scope:** Onboarding card when `hasJiraIntegration` is false: site URL, email, API token, link to Atlassian's token page. After connect, a green "Connected to `<site>`" pill in the header with reconfigure and disconnect.
   * **Done when:** `JiraConnectForm` tests show a clear error on `400`/`401` from credential verification, and the header pill renders from a connected `me` payload.
 
-* [ ] **T19 — Create NHI finding form**
+* [x] **T19 — Create NHI finding form**
 
   * **Commit:** `feat: add the create-ticket form`
   * **Depends on:** T09, T11, T16
   * **Scope:** Searchable project dropdown from `GET /api/jira/projects`, plus free-typed project key. Fields: title (placeholder `Stale Service Account: svc-deploy-prod`), severity segmented control, description. Submit shows a loading state. On `201`: toast with "Open in Jira", form reset, tickets query invalidated. On failure: inline error, input preserved.
   * **Done when:** `CreateTicketForm` tests cover required-field validation, disabled submit while in flight, success toast plus refetch, and an API error that keeps the typed values.
 
-* [ ] **T20 — Recent tickets table**
+* [x] **T20 — Recent tickets table**
 
   * **Commit:** `feat: add the recent tickets table`
   * **Depends on:** T12, T16, T19
   * **Scope:** Header `Recent tickets · NHI Findings` and `Refresh` (spin while refetching). Columns: color-coded severity pills (Critical red, High amber, Medium gray, Low blue/slate), title link (`target="_blank"` `rel="noopener noreferrer"`), relative created time with exact tooltip, status pills. Default sort created newest first. Footer `Rows 1–10 of 27 · sorted by Created, newest first` with Previous/Next disabled at the boundaries. Selected project scopes this table and the form.
   * **Done when:** Success-state tests render badges, the external link attributes, relative time, status pills, pagination summary, and assert sort and page clicks send the right query params.
 
-* [ ] **T21 — Loading, empty, and stale states**
+* [x] **T21 — Loading, empty, and stale states**
 
   * **Commit:** `feat: add ticket skeleton, empty, and stale states`
   * **Depends on:** T19, T20
   * **Scope:** Skeleton rows that match the table (no centered spinner). Empty copy `No tickets yet for this project` whose CTA focuses the title input. TanStack Query keeps previous data on refetch failure. A `502` shows `Stale · Failed to refresh from Jira` with the reason and a working Retry, while the last rows stay visible.
   * **Done when:** `RecentTicketsTable` tests cover skeleton (and absence of a spinner), empty-state focus, and the stale banner after an MSW `502` on Refresh.
 
-* [ ] **T22 — API keys drawer**
+* [x] **T22 — API keys drawer**
 
   * **Commit:** `feat: add the API keys drawer`
   * **Depends on:** T14, T16
@@ -619,21 +619,21 @@ flowchart TD
 
 ### Phase 6 — Bonus and submission
 
-* [ ] **T23 — Blog digest core**
+* [x] **T23 — Blog digest core**
 
   * **Commit:** `feat: summarize new NHI blog posts into Jira tickets`
   * **Depends on:** T04, T10
   * **Scope:** `backend/src/blog-digest/`. Fetch `https://www.oasis.security/blog` (RSS if present, otherwise `cheerio`). Skip when `BlogDigestLog.postUrl` already exists. Summarize to 3–5 bullets via `LLM_API_KEY`. Create the Jira issue through `JiraService` using the env-configured user and project, then write `BlogDigestLog`.
   * **Done when:** Unit tests use mocked HTTP and LLM responses and prove a second run does not create another ticket.
 
-* [ ] **T24 — Digest schedule and CLI**
+* [x] **T24 — Digest schedule and CLI**
 
   * **Commit:** `feat: run the blog digest on a cron and from the CLI`
   * **Depends on:** T23
   * **Scope:** `@Cron(CronExpression.EVERY_DAY_AT_9AM)` gated by `ENABLE_BLOG_DIGEST_CRON=true`. `npm run digest:run` boots a standalone Nest context and runs one pass.
   * **Done when:** The CLI completes a single pass against mocked I/O, and the cron is registered only when the flag is true.
 
-* [ ] **T25 — Workspace scripts, coverage, and README**
+* [x] **T25 — Workspace scripts, coverage, and README**
 
   * **Commit:** `docs: document setup, tests, and design decisions`
   * **Depends on:** T15, T21, T22, T24
