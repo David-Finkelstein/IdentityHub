@@ -11,18 +11,21 @@ export function AppLayout() {
   return (
     <div className="mesh-page min-h-screen">
       <header className="glass-header sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="mx-auto max-w-6xl px-4 py-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <Link
               to="/"
-              className="display-title flex items-center gap-2 text-lg font-semibold text-white"
+              className="display-title flex shrink-0 items-center gap-2 text-lg font-semibold text-white"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5">
                 <Sparkles className="h-4 w-4 text-[var(--color-accent)]" />
               </span>
               IdentityHub
             </Link>
-            <nav className="flex items-center gap-1" aria-label="Main">
+            <nav
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+              aria-label="Main"
+            >
               <NavLink to="/" end className={navLinkClass}>
                 <LayoutDashboard className="h-4 w-4" />
                 Dashboard
@@ -36,24 +39,27 @@ export function AppLayout() {
                 Docs
               </NavLink>
             </nav>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <JiraStatusPill />
-            <Link to="/integrations#api-keys" className="btn-ghost">
-              <KeyRound className="h-4 w-4" />
-              API Keys
-            </Link>
-            <span className="hidden text-sm text-[var(--color-muted)] md:inline">
-              {user?.email}
-            </span>
-            <button
-              type="button"
-              onClick={() => logout().then(() => (window.location.href = '/login'))}
-              className="btn-ghost text-[var(--color-muted)]"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              <JiraStatusPill />
+              <Link to="/integrations#api-keys" className="btn-ghost shrink-0">
+                <KeyRound className="h-4 w-4" />
+                API Keys
+              </Link>
+              <div className="flex shrink-0 items-center gap-2 border-white/10 sm:border-l sm:pl-3">
+                <span className="hidden max-w-[12rem] truncate text-sm text-[var(--color-muted)] md:inline">
+                  {user?.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => logout().then(() => (window.location.href = '/login'))}
+                  className="btn-ghost shrink-0 text-[var(--color-muted)]"
+                  aria-label="Logout"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </header>

@@ -58,11 +58,21 @@ describe('RecentTicketsTable', () => {
     expect(screen.getByText('Stale SA')).toBeInTheDocument();
   });
 
-  it('links ticket title to the detail page', async () => {
+  it('links View action to the in-app detail page', async () => {
     renderTable();
     await waitFor(() => {
-      const link = screen.getByRole('link', { name: 'Stale SA' });
+      const link = screen.getByRole('link', { name: /View in IdentityHub: Stale SA/i });
       expect(link).toHaveAttribute('href', '/tickets/t1');
+    });
+  });
+
+  it('links each row to the Jira issue in a new tab', async () => {
+    renderTable();
+    await waitFor(() => {
+      const jiraLink = screen.getByRole('link', { name: /Open in Jira: Stale SA/i });
+      expect(jiraLink).toHaveAttribute('href', 'https://jira.example/browse/SEC-1');
+      expect(jiraLink).toHaveAttribute('target', '_blank');
+      expect(jiraLink).toHaveAttribute('rel', 'noopener noreferrer');
     });
   });
 });

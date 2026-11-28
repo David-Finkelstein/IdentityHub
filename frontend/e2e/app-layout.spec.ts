@@ -12,7 +12,7 @@ test.describe('AppLayout', () => {
     await expect(page.getByText(userWithJira.email!)).toBeVisible();
 
     await page.getByRole('link', { name: 'Integrations' }).click();
-    await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Logout' }).click();
     await expect(page).toHaveURL(/\/login$/);

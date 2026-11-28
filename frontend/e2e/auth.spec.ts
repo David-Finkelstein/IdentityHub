@@ -8,9 +8,11 @@ test.describe('LoginPage · AuthShell · LoginInfoPanel · FormField', () => {
 
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByText('Access your NHI command surface')).toBeVisible();
-    await expect(page.getByText('Non-human identity findings')).toBeVisible();
-    await expect(page.getByText('Connect Jira')).toBeVisible();
-    await expect(page.getByText('alice@demo.local')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Non-human identity findings/i }).first(),
+    ).toBeVisible();
+    await expect(page.getByText('Connect Jira').first()).toBeVisible();
+    await expect(page.getByText('alice@demo.local').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByText(/invalid email/i)).toBeVisible();
@@ -27,6 +29,7 @@ test.describe('LoginPage · AuthShell · LoginInfoPanel · FormField', () => {
     await page.locator('input[autocomplete="email"]').fill('alice@demo.local');
     await page.locator('input[autocomplete="current-password"]').fill('demo-password-123');
     await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.waitForURL('/');
     await expect(page.getByRole('heading', { name: 'NHI Findings Command' })).toBeVisible();
   });
 });

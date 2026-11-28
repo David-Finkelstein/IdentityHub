@@ -5,7 +5,7 @@ import {
 } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { isAxiosError } from 'axios';
-import { LayoutList, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowRight, ExternalLink, LayoutList, Loader2, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type PaginatedTickets } from '../../api/client';
@@ -178,6 +178,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
                 <col />
                 <col className="w-32" />
                 <col className="w-28" />
+                <col className="w-36" />
               </colgroup>
               <thead>
                 <tr>
@@ -208,13 +209,16 @@ export function RecentTicketsTable({ projectKey }: Props) {
                       onClick={() => toggleSort('status')}
                     />
                   </th>
+                  <th className="whitespace-nowrap text-right">
+                    <span className="data-table__th-label">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {isInitialLoading && <SkeletonRows />}
                 {!isInitialLoading && !loadFailed && !data?.items.length && (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center">
+                    <td colSpan={5} className="py-12 text-center">
                       <p className="text-[var(--color-muted)]">No tickets yet for this project</p>
                       <button
                         type="button"
@@ -234,12 +238,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
                       <SeverityBadge severity={ticket.severity} />
                     </td>
                     <td className="max-w-[14rem] font-medium text-white sm:max-w-xs">
-                      <Link
-                        to={`/tickets/${ticket.id}`}
-                        className="line-clamp-2 hover:text-[var(--color-accent)]"
-                      >
-                        {ticket.title}
-                      </Link>
+                      <span className="line-clamp-2">{ticket.title}</span>
                     </td>
                     <td
                       className="whitespace-nowrap text-[var(--color-muted)]"
@@ -249,6 +248,28 @@ export function RecentTicketsTable({ projectKey }: Props) {
                     </td>
                     <td className="whitespace-nowrap align-middle">
                       <span className="pill-muted">{ticket.status}</span>
+                    </td>
+                    <td className="whitespace-nowrap align-middle text-right">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                        <Link
+                          to={`/tickets/${ticket.id}`}
+                          className="btn-ghost inline-flex items-center gap-1 px-2 py-1 text-xs"
+                          aria-label={`View in IdentityHub: ${ticket.title}`}
+                        >
+                          View
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        </Link>
+                        <a
+                          href={ticket.jiraUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="link-accent inline-flex items-center gap-1 text-xs font-medium"
+                          aria-label={`Open in Jira: ${ticket.title}`}
+                        >
+                          Jira
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -338,6 +359,9 @@ function SkeletonRows() {
           </td>
           <td>
             <div className="h-5 w-20 rounded-full shimmer" />
+          </td>
+          <td>
+            <div className="ml-auto h-8 w-28 rounded shimmer" />
           </td>
         </tr>
       ))}

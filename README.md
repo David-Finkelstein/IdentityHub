@@ -37,7 +37,7 @@ Reviewers connect with **Atlassian site URL + email + API token** (no OAuth app 
 
 ```bash
 npm run test          # backend Jest + frontend Vitest
-npm run test:e2e      # backend Supertest
+npm run test:e2e      # backend Supertest + frontend Playwright (API mocked)
 npm run test:cov      # coverage reports
 ```
 

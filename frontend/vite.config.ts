@@ -12,5 +12,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     env: { VITE_API_URL: 'http://localhost:3000' },
+    exclude: ['**/node_modules/**', '**/e2e/**'],
   },
 });

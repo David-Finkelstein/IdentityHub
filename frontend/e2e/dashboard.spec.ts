@@ -16,7 +16,7 @@ test.describe('JiraConnectBanner', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Jira not connected' })).toBeVisible();
     await page.getByRole('link', { name: 'Set up integration' }).click();
-    await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
   });
 
   test('hidden when Jira is connected', async ({ page, mockApi }) => {
@@ -36,7 +36,7 @@ test.describe('CreateTicketForm · FormField · SeverityPicker', () => {
     await page
       .getByPlaceholder('What was observed, blast radius, and recommended remediation…')
       .fill('Found during pipeline scan.');
-    await page.getByRole('radio', { name: 'High' }).check();
+    await page.locator('[role="radiogroup"][aria-label="Severity"]').getByText('High').click();
     await page.getByRole('button', { name: 'Create ticket' }).click();
     await expect(page.getByText('Ticket created.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open in Jira' })).toBeVisible();
@@ -56,8 +56,10 @@ test.describe('RecentTicketsTable · SeverityBadge', () => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: /Recent tickets/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Stale SA' })).toBeVisible();
-    await expect(page.getByText('High', { exact: true })).toBeVisible();
+    await expect(page.getByText('Stale SA')).toBeVisible();
+    await expect(page.getByRole('link', { name: /View in IdentityHub: Stale SA/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open in Jira: Stale SA/i })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'High' })).toBeVisible();
     await expect(page.getByText(/Rows 1–10 of 27/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Severity' }).click();
@@ -67,7 +69,7 @@ test.describe('RecentTicketsTable · SeverityBadge', () => {
   test('shows stale banner on Jira refresh failure', async ({ page, mockApi }) => {
     await mockApi({ user: userWithJira, ticketsFail502: true });
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Stale SA' })).toBeVisible();
+    await expect(page.getByText('Stale SA')).toBeVisible();
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByRole('alert')).toContainText('Stale');
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();

@@ -18,9 +18,10 @@ test.describe('IntegrationsPage · IntegrationsCatalog', () => {
     });
     await page.goto('/integrations');
 
-    await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Available integrations' })).toBeVisible();
-    await expect(page.getByText('Connected')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
+    const catalog = page.getByRole('navigation', { name: 'Available integrations' });
+    await expect(catalog).toBeVisible();
+    await expect(catalog.getByText('Connected')).toBeVisible();
     await expect(page.getByText('1 active key')).toBeVisible();
 
     await page.getByRole('link', { name: 'API keys', exact: true }).click();
@@ -30,7 +31,9 @@ test.describe('IntegrationsPage · IntegrationsCatalog', () => {
   test('catalog shows disconnected Jira', async ({ page, mockApi }) => {
     await mockApi({ user: userWithoutJira, apiKeys: [] });
     await page.goto('/integrations');
-    await expect(page.getByText('Not connected')).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Available integrations' }).getByText('Not connected'),
+    ).toBeVisible();
     await expect(page.getByText('No keys')).toBeVisible();
     await expect(page.getByText('Coming soon')).toBeVisible();
   });
@@ -47,14 +50,14 @@ test.describe('JiraConnectForm', () => {
     await page.getByPlaceholder('API token').fill('secret-token');
     await page.getByRole('button', { name: 'Connect Jira' }).click();
 
-    await expect(page.getByText('Connected')).toBeVisible();
-    await expect(page.getByText('demo.atlassian.net')).toBeVisible();
+    await expect(page.locator('#jira').getByText('Connected').first()).toBeVisible();
+    await expect(page.locator('#jira').getByText('demo.atlassian.net')).toBeVisible();
   });
 
   test('connected settings show update and disconnect', async ({ page, mockApi }) => {
     await mockApi({ user: userWithJira });
     await page.goto('/integrations#jira');
-    await expect(page.getByText('Connected')).toBeVisible();
+    await expect(page.locator('#jira').getByText('Connected').first()).toBeVisible();
     await page.getByRole('button', { name: 'Update credentials' }).click();
     await expect(page.getByPlaceholder('New API token')).toBeVisible();
   });
