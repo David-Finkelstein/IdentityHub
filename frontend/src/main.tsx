@@ -6,6 +6,7 @@ import { RequireAuth } from './components/auth/RequireAuth';
 import { AppLayout } from './components/layout/AppLayout';
 import { DashboardPage } from './pages/DashboardPage';
 import { TicketDetailPage } from './pages/TicketDetailPage';
+import { DocsPage } from './pages/DocsPage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<DashboardPage />} />
             <Route path="/tickets/:id" element={<TicketDetailPage />} />
             <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/docs" element={<DocsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

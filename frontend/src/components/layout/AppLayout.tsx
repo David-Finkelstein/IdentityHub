@@ -1,4 +1,4 @@
-import { KeyRound, LayoutDashboard, LogOut, Plug, Sparkles } from 'lucide-react';
+import { BookOpen, KeyRound, LayoutDashboard, LogOut, Plug, Sparkles } from 'lucide-react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { JiraStatusPill } from '../jira/JiraStatusPill';
@@ -30,6 +30,10 @@ export function AppLayout() {
               <NavLink to="/integrations" className={navLinkClass}>
                 <Plug className="h-4 w-4" />
                 Integrations
+              </NavLink>
+              <NavLink to="/docs" className={navLinkClass}>
+                <BookOpen className="h-4 w-4" />
+                Docs
               </NavLink>
             </nav>
           </div>
