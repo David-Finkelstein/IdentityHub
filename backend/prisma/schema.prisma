@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique
+  passwordHash    String
+  name            String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  jiraIntegration JiraIntegration?
+  tickets         Ticket[]
+  apiKeys         ApiKey[]
+}
+
+model JiraIntegration {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  siteUrl             String
+  jiraEmail           String
+  encryptedApiToken   String
+  defaultProjectKey   String?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Ticket {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  jiraIssueId     String
+  jiraIssueKey    String
+  jiraProjectKey  String
+  jiraUrl         String
+
+  title           String
+
+  severity        Severity @default(MEDIUM)
+  status          String   @default("To Do")
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, jiraProjectKey, createdAt(sort: Desc)])
+}
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  keyPrefix   String
+  keyHash     String    @unique
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model BlogDigestLog {
+  id            String   @id @default(uuid())
+  postUrl       String   @unique
+  postTitle     String
+  jiraIssueKey  String
+  createdAt     DateTime @default(now())
+}
