@@ -80,7 +80,7 @@ export function TicketComments({ ticketId }: Props) {
         </div>
       )}
 
-      <ul className="mt-4 space-y-4">
+      <ul className="mt-4 max-h-[min(24rem,50vh)] space-y-4 overflow-y-auto overscroll-y-contain pr-1">
         {isInitialLoading && (
           <li className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
