@@ -17,7 +17,7 @@ function createAppPipe(app: INestApplication) {
 describe('Auth (e2e)', () => {
   let app: INestApplication;
   const email = `user-${Date.now()}@test.local`;
-  const password = 'password-123';
+  const password = 'Password1!';
   let authCookie: string;
 
   beforeAll(async () => {

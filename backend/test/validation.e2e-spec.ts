@@ -39,4 +39,14 @@ describe('Validation (e2e)', () => {
     expect(res.body.errors.email).toBeDefined();
     expect(res.body.errors.password).toBeDefined();
   });
+
+  it('rejects weak passwords on register', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email: 'weak@test.local', password: 'short' })
+      .expect(400);
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors.password).toBeDefined();
+  });
 });

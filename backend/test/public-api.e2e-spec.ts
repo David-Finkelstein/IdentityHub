@@ -35,7 +35,7 @@ describe('Public API (e2e)', () => {
     await app.init();
 
     const email = `pub-${Date.now()}@t.local`;
-    const password = 'password-1234';
+    const password = 'Password1!';
     await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({ email, password });
@@ -95,10 +95,10 @@ describe('Public API (e2e)', () => {
     const email = `nojira-${Date.now()}@t.local`;
     await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ email, password: 'password-1234' });
+      .send({ email, password: 'Password1!' });
     const login = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email, password: 'password-1234' });
+      .send({ email, password: 'Password1!' });
     const c = (login.headers['set-cookie'] as unknown as string[])[0];
     const keyRes = await request(app.getHttpServer())
       .post('/api/api-keys')

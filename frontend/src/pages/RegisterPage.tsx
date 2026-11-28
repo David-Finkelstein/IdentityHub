@@ -5,12 +5,22 @@ import { z } from 'zod';
 import { useAuth } from '../hooks/useAuth';
 import { AuthShell } from '../components/ui/AuthShell';
 import { FormField } from '../components/ui/FormField';
+import {
+  PASSWORD_STRENGTH_HINT,
+  strongPasswordSchema,
+} from '../lib/password-policy';
 
-const schema = z.object({
-  name: z.string().optional(),
-  email: z.string().email(),
-  password: z.string().min(8),
-});
+const schema = z
+  .object({
+    name: z.string().optional(),
+    email: z.string().email(),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
 
 type FormValues = z.infer<typeof schema>;
 
@@ -51,12 +61,20 @@ export function RegisterPage() {
         <FormField label="Email" error={errors.email?.message}>
           <input type="email" autoComplete="email" className="field-input" {...register('email')} />
         </FormField>
-        <FormField label="Password" error={errors.password?.message}>
+        <FormField label="Password" hint={PASSWORD_STRENGTH_HINT} error={errors.password?.message}>
           <input
             type="password"
             autoComplete="new-password"
             className="field-input"
             {...register('password')}
+          />
+        </FormField>
+        <FormField label="Confirm password" error={errors.confirmPassword?.message}>
+          <input
+            type="password"
+            autoComplete="new-password"
+            className="field-input"
+            {...register('confirmPassword')}
           />
         </FormField>
         <button type="submit" disabled={isSubmitting} className="btn-primary w-full">

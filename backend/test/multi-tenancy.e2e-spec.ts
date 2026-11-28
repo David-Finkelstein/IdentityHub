@@ -18,7 +18,7 @@ describe('Multi-tenancy (e2e)', () => {
   };
 
   async function registerAndLogin(email: string) {
-    const password = 'password-1234';
+    const password = 'Password1!';
     await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({ email, password });
