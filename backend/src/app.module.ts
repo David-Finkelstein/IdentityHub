@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CryptoModule } from './crypto/crypto.module';
+import { ApiKeysModule } from './api-keys/api-keys.module';
 import { AuthModule } from './auth/auth.module';
+import { JiraModule } from './jira/jira.module';
+import { PublicApiModule } from './public-api/public-api.module';
+import { TicketsModule } from './tickets/tickets.module';
 import { HealthController } from './health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -11,6 +15,10 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     CryptoModule,
     AuthModule,
+    JiraModule,
+    TicketsModule,
+    ApiKeysModule,
+    PublicApiModule,
   ],
   controllers: [HealthController],
 })

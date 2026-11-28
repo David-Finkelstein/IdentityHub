@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { validationPipeOptions } from './common/pipes/validation-options';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
@@ -15,6 +16,13 @@ async function bootstrap() {
   });
   app.useGlobalPipes(new ValidationPipe(validationPipeOptions));
   app.useGlobalFilters(new HttpExceptionFilter());
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('IdentityHub API')
+    .setDescription('NHI Jira integration REST API')
+  .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'api-key')
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document);
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
