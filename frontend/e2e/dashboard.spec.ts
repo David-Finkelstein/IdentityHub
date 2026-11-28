@@ -1,0 +1,75 @@
+import { test, expect } from './support/fixtures';
+import { userWithJira, userWithoutJira } from './support/mock-api';
+
+test.describe('DashboardPage', () => {
+  test('renders operations header', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'NHI Findings Command' })).toBeVisible();
+    await expect(page.getByText('Operations')).toBeVisible();
+  });
+});
+
+test.describe('JiraConnectBanner', () => {
+  test('prompts setup when Jira is missing', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithoutJira });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Jira not connected' })).toBeVisible();
+    await page.getByRole('link', { name: 'Set up integration' }).click();
+    await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+  });
+
+  test('hidden when Jira is connected', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Jira not connected' })).toHaveCount(0);
+  });
+});
+
+test.describe('CreateTicketForm · FormField · SeverityPicker', () => {
+  test('creates a ticket when Jira is connected', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira });
+    await page.goto('/');
+
+    await expect(page.getByRole('heading', { name: 'Create NHI finding' })).toBeVisible();
+    await page.locator('#ticket-title-input').fill('E2E stale service account');
+    await page
+      .getByPlaceholder('What was observed, blast radius, and recommended remediation…')
+      .fill('Found during pipeline scan.');
+    await page.getByRole('radio', { name: 'High' }).check();
+    await page.getByRole('button', { name: 'Create ticket' }).click();
+    await expect(page.getByText('Ticket created.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open in Jira' })).toBeVisible();
+  });
+
+  test('gates form when Jira is disconnected', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithoutJira });
+    await page.goto('/');
+    await expect(page.getByText('Connect Jira first.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create ticket' })).toBeDisabled();
+  });
+});
+
+test.describe('RecentTicketsTable · SeverityBadge', () => {
+  test('lists tickets with severity and paging', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira, ticketTotal: 27 });
+    await page.goto('/');
+
+    await expect(page.getByRole('heading', { name: /Recent tickets/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Stale SA' })).toBeVisible();
+    await expect(page.getByText('High', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Rows 1–10 of 27/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Severity' }).click();
+    await page.getByRole('button', { name: 'Refresh' }).click();
+  });
+
+  test('shows stale banner on Jira refresh failure', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira, ticketsFail502: true });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Stale SA' })).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await expect(page.getByRole('alert')).toContainText('Stale');
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+});

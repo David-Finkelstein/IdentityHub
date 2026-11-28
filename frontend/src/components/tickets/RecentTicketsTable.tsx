@@ -6,6 +6,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { api, type PaginatedTickets } from '../../api/client';
 import { SeverityBadge } from './severity';
@@ -139,14 +140,12 @@ export function RecentTicketsTable({ projectKey }: Props) {
                   <SeverityBadge severity={ticket.severity} />
                 </td>
                 <td className="font-medium text-white">
-                  <a
-                    href={ticket.jiraUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    to={`/tickets/${ticket.id}`}
                     className="hover:text-[var(--color-accent)]"
                   >
                     {ticket.title}
-                  </a>
+                  </Link>
                 </td>
                 <td
                   className="text-[var(--color-muted)]"

@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { api } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
 import { FormField } from '../ui/FormField';
+import { resolveProjectKey } from './project-key';
+import { SearchableAssigneeSelect } from './SearchableAssigneeSelect';
 
 const severities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 
@@ -17,6 +19,7 @@ const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
   severity: z.enum(severities),
+  assigneeAccountId: z.string(),
 });
 
 export type CreateTicketFormValues = z.infer<typeof schema>;
@@ -31,6 +34,7 @@ export function CreateTicketForm({ projectKey, onProjectKeyChange }: Props) {
   const { user } = useAuth();
   const [toast, setToast] = useState<{ jiraUrl: string } | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [manualProjectKey, setManualProjectKey] = useState(false);
   const jiraReady = user?.hasJiraIntegration;
 
   const projects = useQuery({
@@ -57,22 +61,92 @@ export function CreateTicketForm({ projectKey, onProjectKeyChange }: Props) {
       severity: 'MEDIUM',
       title: '',
       description: '',
+      assigneeAccountId: '',
     },
   });
 
-  useEffect(() => {
-    setValue('projectKey', projectKey);
-  }, [projectKey, setValue]);
-
   const selectedSeverity = watch('severity');
+  const selectedProjectKey = watch('projectKey');
+  const selectedAssigneeAccountId = watch('assigneeAccountId');
+
+  const assignableProjectKey = resolveProjectKey(selectedProjectKey || projectKey, projects.data);
+
+  const assignees = useQuery({
+    queryKey: ['jira', 'assignees', assignableProjectKey],
+    queryFn: async () => {
+      const { data } = await api.get<
+        { accountId: string; displayName: string; emailAddress?: string }[]
+      >('/jira/assignees', { params: { projectKey: assignableProjectKey } });
+      return data;
+    },
+    enabled: jiraReady && !!assignableProjectKey,
+    retry: false,
+  });
+
+  const {
+    onChange: onProjectFieldChange,
+    ref: projectFieldRef,
+    ...projectFieldProps
+  } = register('projectKey');
+
+  useEffect(() => {
+    const list = projects.data;
+    if (!list?.length || manualProjectKey) return;
+
+    const key = (selectedProjectKey || projectKey).trim();
+    const valid = key && list.some((p) => p.key === key);
+    if (valid) {
+      if (selectedProjectKey !== key) {
+        void setValue('projectKey', key, { shouldValidate: true });
+      }
+      if (projectKey !== key) {
+        onProjectKeyChange(key);
+      }
+      return;
+    }
+
+    const first = list[0];
+    void setValue('projectKey', first.key, { shouldValidate: true });
+    onProjectKeyChange(first.key);
+  }, [
+    projects.data,
+    manualProjectKey,
+    projectKey,
+    selectedProjectKey,
+    setValue,
+    onProjectKeyChange,
+  ]);
+
+  useEffect(() => {
+    if (!assignees.data?.length) return;
+    const stillValid = assignees.data.some((u) => u.accountId === selectedAssigneeAccountId);
+    if (!stillValid) {
+      void setValue('assigneeAccountId', '', { shouldDirty: true });
+    }
+  }, [assignees.data, selectedAssigneeAccountId, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
     setApiError(null);
-    onProjectKeyChange(values.projectKey);
+    const resolvedKey = resolveProjectKey(values.projectKey, projects.data);
+    onProjectKeyChange(resolvedKey);
     try {
-      const { data } = await api.post<{ jiraUrl: string }>('/tickets', values);
+      const { data } = await api.post<{ jiraUrl: string }>('/tickets', {
+        projectKey: resolvedKey,
+        title: values.title,
+        description: values.description,
+        severity: values.severity,
+        ...(values.assigneeAccountId ? { assigneeAccountId: values.assigneeAccountId } : {}),
+      });
       setToast({ jiraUrl: data.jiraUrl });
-      reset({ ...values, title: '', description: '' });
+      const nextValues: CreateTicketFormValues = {
+        projectKey: resolvedKey,
+        severity: values.severity,
+        title: '',
+        description: '',
+        assigneeAccountId: values.assigneeAccountId,
+      };
+      reset(nextValues);
+      onProjectKeyChange(resolvedKey);
       await queryClient.invalidateQueries({ queryKey: ['tickets'] });
     } catch (e) {
       setApiError(
@@ -122,26 +196,90 @@ export function CreateTicketForm({ projectKey, onProjectKeyChange }: Props) {
       <form onSubmit={onSubmit} className="mt-5 flex flex-1 flex-col gap-5">
         <FormField
           label="Project"
-          hint="Key from Jira"
+          hint={manualProjectKey ? 'Jira project key' : 'Projects you can create issues in'}
           error={errors.projectKey?.message}
         >
-          <input
-            list="project-options"
-            className="field-input"
-            disabled={!jiraReady}
-            {...register('projectKey')}
-            onChange={(e) => {
-              register('projectKey').onChange(e);
-              onProjectKeyChange(e.target.value);
-            }}
-          />
-          <datalist id="project-options">
-            {projects.data?.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.name}
+          {manualProjectKey ? (
+            <input
+              className="field-input"
+              disabled={!jiraReady}
+              placeholder="e.g. SEC"
+              ref={projectFieldRef}
+              {...projectFieldProps}
+              onChange={(e) => {
+                onProjectFieldChange(e);
+                onProjectKeyChange(e.target.value.trim());
+              }}
+            />
+          ) : (
+            <select
+              className="field-input"
+              disabled={!jiraReady || projects.isLoading}
+              name={projectFieldProps.name}
+              ref={projectFieldRef}
+              value={selectedProjectKey ?? ''}
+              onChange={(e) => {
+                const key = e.target.value;
+                void setValue('projectKey', key, { shouldValidate: true, shouldDirty: true });
+                onProjectKeyChange(key);
+              }}
+            >
+              <option value="">
+                {projects.isLoading ? 'Loading projects…' : 'Select a project'}
               </option>
-            ))}
-          </datalist>
+              {projects.data?.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name} ({p.key})
+                </option>
+              ))}
+            </select>
+          )}
+          {jiraReady && (
+            <button
+              type="button"
+              className="mt-2 text-xs font-medium text-cyan-300/90 hover:text-cyan-200"
+              onClick={() => {
+                if (manualProjectKey) {
+                  const inList = projects.data?.some((p) => p.key === selectedProjectKey);
+                  const key = inList ? selectedProjectKey : '';
+                  void setValue('projectKey', key, { shouldValidate: false });
+                  onProjectKeyChange(key);
+                  setManualProjectKey(false);
+                  return;
+                }
+                setManualProjectKey(true);
+                onProjectKeyChange(selectedProjectKey.trim());
+              }}
+            >
+              {manualProjectKey ? 'Choose from list' : 'Enter project key manually'}
+            </button>
+          )}
+          {projects.isError && (
+            <p className="mt-2 text-xs text-red-300">
+              Could not load projects from Jira. Use manual key entry or reconnect on Integrations.
+            </p>
+          )}
+        </FormField>
+
+        <FormField
+          label="Assignee"
+          hint="Jira users who can be assigned in this project"
+        >
+          <SearchableAssigneeSelect
+            value={selectedAssigneeAccountId}
+            onChange={(accountId) =>
+              void setValue('assigneeAccountId', accountId, { shouldDirty: true, shouldValidate: true })
+            }
+            options={assignees.data ?? []}
+            disabled={!jiraReady}
+            loading={assignees.isLoading}
+            emptyProject={!assignableProjectKey}
+          />
+          {assignees.isError && (
+            <p className="mt-2 text-xs text-red-300">
+              Could not load assignees from Jira. You can still create the ticket unassigned.
+            </p>
+          )}
         </FormField>
 
         <FormField label="Title" error={errors.title?.message}>

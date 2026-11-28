@@ -1,5 +1,5 @@
 import { Severity } from '@prisma/client';
-import { IsEnum, IsString, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CreateTicketDto {
   @IsString()
@@ -16,4 +16,9 @@ export class CreateTicketDto {
 
   @IsEnum(Severity)
   severity!: Severity;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  assigneeAccountId?: string;
 }

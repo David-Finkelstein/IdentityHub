@@ -1,8 +1,14 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, Severity } from '@prisma/client';
 import { JiraIntegrationService } from '../jira/jira-integration.service';
 import { JiraService } from '../jira/jira.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateTicketCommentDto } from './dto/create-ticket-comment.dto';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { ListTicketsDto } from './dto/list-tickets.dto';
 
@@ -28,6 +34,7 @@ export class TicketsService {
       title: dto.title,
       description: dto.description,
       severity: dto.severity,
+      assigneeAccountId: dto.assigneeAccountId,
     });
     const jiraUrl = this.jira.buildIssueUrl(auth.siteUrl, created.key);
     return this.prisma.ticket.create({
@@ -90,6 +97,97 @@ export class TicketsService {
     }
 
     return { items, total, page, limit };
+  }
+
+  async listComments(userId: string, ticketId: string) {
+    const ticket = await this.findOwnedTicket(userId, ticketId);
+    const auth = await this.jiraIntegration.getAuthForUser(userId);
+    try {
+      const comments = await this.jira.listIssueComments(auth, ticket.jiraIssueKey);
+      return { comments };
+    } catch (e) {
+      if (e instanceof HttpException) {
+        throw e;
+      }
+      throw new BadGatewayException({
+        message: 'Failed to load comments from Jira',
+        reason: e instanceof Error ? e.message : 'Unknown error',
+      });
+    }
+  }
+
+  async addComment(userId: string, ticketId: string, dto: CreateTicketCommentDto) {
+    const ticket = await this.findOwnedTicket(userId, ticketId);
+    const auth = await this.jiraIntegration.getAuthForUser(userId);
+    try {
+      const comment = await this.jira.addIssueComment(
+        auth,
+        ticket.jiraIssueKey,
+        dto.body,
+      );
+      return comment;
+    } catch (e) {
+      if (e instanceof HttpException) {
+        throw e;
+      }
+      throw new BadGatewayException({
+        message: 'Failed to add comment in Jira',
+        reason: e instanceof Error ? e.message : 'Unknown error',
+      });
+    }
+  }
+
+  async getById(userId: string, ticketId: string) {
+    const ticket = await this.findOwnedTicket(userId, ticketId);
+
+    const auth = await this.jiraIntegration.getAuthForUser(userId);
+    try {
+      const details = await this.jira.fetchIssue(auth, ticket.jiraIssueKey);
+      if (details.status !== ticket.status) {
+        await this.prisma.ticket.update({
+          where: { id: ticket.id },
+          data: { status: details.status },
+        });
+      }
+      return {
+        id: ticket.id,
+        title: ticket.title,
+        severity: ticket.severity,
+        status: details.status,
+        jiraUrl: ticket.jiraUrl,
+        createdAt: ticket.createdAt,
+        updatedAt: ticket.updatedAt,
+        jiraIssueId: ticket.jiraIssueId,
+        jiraIssueKey: ticket.jiraIssueKey,
+        jiraProjectKey: ticket.jiraProjectKey,
+        description: details.description,
+        priority: details.priority,
+        assignee: details.assignee,
+        reporter: details.reporter,
+        labels: details.labels,
+        issueType: details.issueType,
+        jiraCreatedAt: details.created,
+        jiraUpdatedAt: details.updated,
+      };
+    } catch (e) {
+      if (e instanceof HttpException) {
+        throw e;
+      }
+      throw new BadGatewayException({
+        message: 'Failed to load ticket details from Jira',
+        reason: e instanceof Error ? e.message : 'Unknown error',
+      });
+    }
+  }
+
+  private async findOwnedTicket(userId: string, ticketId: string) {
+    const ticket = await this.prisma.ticket.findFirst({
+      where: { id: ticketId, userId },
+    });
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+    return ticket;
   }
 
   private buildOrderBy(

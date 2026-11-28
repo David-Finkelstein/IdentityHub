@@ -72,6 +72,7 @@ model ApiKey {
   keyHash     String    @unique
   lastUsedAt  DateTime?
   revokedAt   DateTime?
+  expiresAt   DateTime?
   createdAt   DateTime  @default(now())
 
   @@index([userId])

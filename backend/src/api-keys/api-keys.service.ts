@@ -3,6 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
 const PREFIX = 'ih_live_';
+const MS_PER_DAY = 86_400_000;
 
 @Injectable()
 export class ApiKeysService {
@@ -17,6 +18,17 @@ export class ApiKeysService {
     return `${PREFIX}${suffix}`;
   }
 
+  expiresAtFromTtlDays(ttlDays?: number) {
+    if (ttlDays == null) {
+      return null;
+    }
+    return new Date(Date.now() + ttlDays * MS_PER_DAY);
+  }
+
+  isExpired(expiresAt: Date | null, now = new Date()) {
+    return expiresAt !== null && expiresAt <= now;
+  }
+
   async list(userId: string) {
     return this.prisma.apiKey.findMany({
       where: { userId, revokedAt: null },
@@ -25,18 +37,20 @@ export class ApiKeysService {
         name: true,
         keyPrefix: true,
         lastUsedAt: true,
+        expiresAt: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  async create(userId: string, name: string) {
+  async create(userId: string, name: string, ttlDays?: number) {
     const plaintext = this.generateKey();
     const keyHash = this.hashKey(plaintext);
     const keyPrefix = plaintext.slice(0, 8);
+    const expiresAt = this.expiresAtFromTtlDays(ttlDays);
     const record = await this.prisma.apiKey.create({
-      data: { userId, name, keyPrefix, keyHash },
+      data: { userId, name, keyPrefix, keyHash, expiresAt },
     });
     return { ...record, plaintextKey: plaintext };
   }
@@ -63,7 +77,7 @@ export class ApiKeysService {
     const record = await this.prisma.apiKey.findFirst({
       where: { keyHash, revokedAt: null },
     });
-    if (!record) {
+    if (!record || this.isExpired(record.expiresAt)) {
       return null;
     }
     const stored = Buffer.from(record.keyHash, 'hex');

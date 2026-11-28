@@ -12,6 +12,7 @@ describe('TicketsService', () => {
     ticket: {
       count: jest.fn(),
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
   };
@@ -24,6 +25,9 @@ describe('TicketsService', () => {
   };
   const jira = {
     fetchIssueStatuses: jest.fn(),
+    fetchIssue: jest.fn(),
+    listIssueComments: jest.fn(),
+    addIssueComment: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -68,6 +72,78 @@ describe('TicketsService', () => {
     );
     expect(result.total).toBe(27);
     expect(result.page).toBe(2);
+  });
+
+  it('returns ticket detail merged with Jira fields', async () => {
+    prisma.ticket.findFirst.mockResolvedValue({
+      ...sampleTicket,
+      title: 'Finding',
+      jiraUrl: 'https://example.atlassian.net/browse/SEC-1',
+      jiraIssueId: '100',
+      jiraProjectKey: 'SEC',
+    });
+    jira.fetchIssue.mockResolvedValue({
+      summary: 'Finding',
+      description: 'Details from Jira',
+      status: 'Done',
+      priority: 'High',
+      assignee: null,
+      reporter: { displayName: 'Bot' },
+      labels: ['nhi-finding'],
+      issueType: 'Task',
+      projectKey: 'SEC',
+      created: '2020-01-01T00:00:00.000Z',
+      updated: '2020-01-02T00:00:00.000Z',
+    });
+    prisma.ticket.update.mockResolvedValue({ ...sampleTicket, status: 'Done' });
+
+    const detail = await service.getById('u1', 't1');
+
+    expect(prisma.ticket.findFirst).toHaveBeenCalledWith({
+      where: { id: 't1', userId: 'u1' },
+    });
+    expect(jira.fetchIssue).toHaveBeenCalledWith(expect.anything(), 'SEC-1');
+    expect(detail.jiraIssueKey).toBe('SEC-1');
+    expect(detail.description).toBe('Details from Jira');
+    expect(detail.status).toBe('Done');
+  });
+
+  it('lists Jira comments for an owned ticket', async () => {
+    prisma.ticket.findFirst.mockResolvedValue(sampleTicket);
+    jira.listIssueComments.mockResolvedValue([
+      {
+        id: 'c1',
+        authorDisplayName: 'Alex',
+        body: 'Investigating',
+        created: '2020-01-01T00:00:00.000Z',
+        updated: '2020-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    const result = await service.listComments('u1', 't1');
+
+    expect(result.comments).toHaveLength(1);
+    expect(jira.listIssueComments).toHaveBeenCalledWith(expect.anything(), 'SEC-1');
+  });
+
+  it('adds a Jira comment for an owned ticket', async () => {
+    prisma.ticket.findFirst.mockResolvedValue(sampleTicket);
+    jira.addIssueComment.mockResolvedValue({
+      id: 'c2',
+      authorDisplayName: 'You',
+      body: 'Update posted',
+      created: '2020-01-02T00:00:00.000Z',
+      updated: '2020-01-02T00:00:00.000Z',
+    });
+
+    const created = await service.addComment('u1', 't1', { body: 'Update posted' });
+
+    expect(jira.addIssueComment).toHaveBeenCalledWith(
+      expect.anything(),
+      'SEC-1',
+      'Update posted',
+    );
+    expect(created.body).toBe('Update posted');
   });
 
   it('throws 502 when Jira status sync fails', async () => {

@@ -17,4 +17,9 @@ export class PublicCreateTicketDto {
   @IsOptional()
   @IsEnum(Severity)
   severity?: Severity;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  assigneeAccountId?: string;
 }

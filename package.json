@@ -12,6 +12,6 @@
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "test:cov": "npm run test:cov --workspace=backend && npm run test:cov --workspace=frontend",
-    "test:e2e": "npm run test:e2e --workspace=backend"
+    "test:e2e": "npm run test:e2e --workspace=backend && npm run test:e2e --workspace=frontend"
   }
 }

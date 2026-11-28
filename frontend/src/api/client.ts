@@ -32,3 +32,26 @@ export type PaginatedTickets = {
   page: number;
   limit: number;
 };
+
+export type TicketComment = {
+  id: string;
+  authorDisplayName: string;
+  body: string;
+  created: string;
+  updated: string;
+};
+
+export type TicketDetail = Ticket & {
+  updatedAt: string;
+  jiraIssueId: string;
+  jiraIssueKey: string;
+  jiraProjectKey: string;
+  description: string | null;
+  priority: string | null;
+  assignee: { accountId: string; displayName: string } | null;
+  reporter: { displayName: string } | null;
+  labels: string[];
+  issueType: string;
+  jiraCreatedAt: string;
+  jiraUpdatedAt: string;
+};

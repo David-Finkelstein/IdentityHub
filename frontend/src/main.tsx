@@ -5,10 +5,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './components/auth/RequireAuth';
 import { AppLayout } from './components/layout/AppLayout';
 import { DashboardPage } from './pages/DashboardPage';
+import { TicketDetailPage } from './pages/TicketDetailPage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { E2eHarnessPage } from './pages/E2eHarnessPage';
 import './index.css';
+
+const e2eHarness = import.meta.env.VITE_E2E_HARNESS === 'true';
 
 const queryClient = new QueryClient();
 
@@ -19,6 +23,12 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          {e2eHarness && (
+            <Route
+              path="/__e2e/api-keys-drawer"
+              element={<E2eHarnessPage variant="api-keys-drawer" />}
+            />
+          )}
           <Route
             element={
               <RequireAuth>
@@ -27,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
             }
           >
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/tickets/:id" element={<TicketDetailPage />} />
             <Route path="/integrations" element={<IntegrationsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

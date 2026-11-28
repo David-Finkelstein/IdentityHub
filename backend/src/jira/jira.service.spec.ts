@@ -1,6 +1,6 @@
 import { Severity } from '@prisma/client';
 import { AxiosError } from 'axios';
-import { plainTextToAdf } from './jira.adf';
+import { adfToPlainText, plainTextToAdf } from './jira.adf';
 import { mapAxiosJiraError } from './jira.errors';
 import { severityToPriority } from './jira-priority';
 import { JiraHttpClient } from './jira-http.client';
@@ -8,6 +8,11 @@ import { JiraService } from './jira.service';
 
 describe('JiraService', () => {
   const service = new JiraService(new JiraHttpClient());
+
+  it('round-trips plain text through ADF', () => {
+    const adf = plainTextToAdf('line one\nline two');
+    expect(adfToPlainText(adf).trim()).toBe('line one\nline two');
+  });
 
   it('builds ADF document from plain text', () => {
     const adf = plainTextToAdf('line one\nline two');
@@ -51,6 +56,17 @@ describe('JiraService', () => {
       false,
     );
     expect(payload.fields.priority).toBeUndefined();
+  });
+
+  it('includes assignee when account id provided', () => {
+    const payload = service.buildCreatePayload({
+      projectKey: 'SEC',
+      title: 'Test',
+      description: 'details',
+      severity: Severity.LOW,
+      assigneeAccountId: 'acc-123',
+    });
+    expect(payload.fields.assignee).toEqual({ accountId: 'acc-123' });
   });
 
   it.each([

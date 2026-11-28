@@ -16,12 +16,13 @@ export class ApiKeysController {
 
   @Post()
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateApiKeyDto) {
-    const created = await this.apiKeys.create(user.userId, dto.name);
+    const created = await this.apiKeys.create(user.userId, dto.name, dto.ttlDays);
     return {
       id: created.id,
       name: created.name,
       keyPrefix: created.keyPrefix,
       plaintextKey: created.plaintextKey,
+      expiresAt: created.expiresAt,
       createdAt: created.createdAt,
     };
   }

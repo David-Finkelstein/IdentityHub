@@ -4,7 +4,7 @@ import { CreateTicketForm } from '../components/tickets/CreateTicketForm';
 import { RecentTicketsTable } from '../components/tickets/RecentTicketsTable';
 
 export function DashboardPage() {
-  const [projectKey, setProjectKey] = useState('SEC');
+  const [projectKey, setProjectKey] = useState('');
 
   return (
     <div className="space-y-8">

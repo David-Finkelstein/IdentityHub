@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../test/server';
 import { RecentTicketsTable } from './RecentTicketsTable';
@@ -10,7 +11,9 @@ function renderTable(projectKey = 'SEC') {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <RecentTicketsTable projectKey={projectKey} />
+      <MemoryRouter>
+        <RecentTicketsTable projectKey={projectKey} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -55,12 +58,11 @@ describe('RecentTicketsTable', () => {
     expect(screen.getByText('Stale SA')).toBeInTheDocument();
   });
 
-  it('renders ticket link with noreferrer', async () => {
+  it('links ticket title to the detail page', async () => {
     renderTable();
     await waitFor(() => {
       const link = screen.getByRole('link', { name: 'Stale SA' });
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('href', '/tickets/t1');
     });
   });
 });
