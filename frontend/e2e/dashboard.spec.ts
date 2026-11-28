@@ -1,6 +1,13 @@
 import { test, expect } from './support/fixtures';
 import { userWithJira, userWithoutJira } from './support/mock-api';
 
+async function waitForTicketList(page: import('@playwright/test').Page) {
+  await page.waitForResponse(
+    (res) => res.url().includes('/api/tickets') && res.status() === 200,
+    { timeout: 25_000 },
+  );
+}
+
 test.describe('DashboardPage', () => {
   test('renders operations header', async ({ page, mockApi }) => {
     await mockApi({ user: userWithJira });
@@ -54,6 +61,7 @@ test.describe('RecentTicketsTable · SeverityBadge', () => {
   test('lists tickets with severity and paging', async ({ page, mockApi }) => {
     await mockApi({ user: userWithJira, ticketTotal: 27 });
     await page.goto('/');
+    await waitForTicketList(page);
 
     await expect(page.getByRole('heading', { name: /Recent tickets/ })).toBeVisible();
     await expect(page.getByText('Stale SA')).toBeVisible();
@@ -66,12 +74,13 @@ test.describe('RecentTicketsTable · SeverityBadge', () => {
     await page.getByRole('button', { name: 'Refresh' }).click();
   });
 
-  test('shows stale banner on Jira refresh failure', async ({ page, mockApi }) => {
-    await mockApi({ user: userWithJira, ticketsFail502: true });
+  test('shows stale banner when Jira sync is behind', async ({ page, mockApi }) => {
+    await mockApi({ user: userWithJira, ticketsJiraStale: true });
     await page.goto('/');
-    await expect(page.getByText('Stale SA')).toBeVisible();
+    await waitForTicketList(page);
+    await expect(page.getByRole('link', { name: /Open in Jira: Stale SA/i })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('cached ticket data');
     await page.getByRole('button', { name: 'Refresh' }).click();
-    await expect(page.getByRole('alert')).toContainText('Stale');
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   });
 });

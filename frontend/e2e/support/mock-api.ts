@@ -20,6 +20,8 @@ export type MockApiOptions = {
   tickets?: Ticket[];
   ticketTotal?: number;
   ticketsFail502?: boolean;
+  /** Return `jiraStale: true` on every ticket list response. */
+  ticketsJiraStale?: boolean;
   apiKeys?: {
     id: string;
     name: string;
@@ -53,6 +55,7 @@ export async function installApiMocks(page: Page, options: MockApiOptions = {}) 
   const ticketTotal = options.ticketTotal ?? 27;
   const apiKeys = [...(options.apiKeys ?? [])];
   const ticketsFail502 = options.ticketsFail502 ?? false;
+  const ticketsJiraStale = options.ticketsJiraStale ?? false;
   let ticketsLoadedOnce = false;
   const commentsByTicket = new Map<
     string,
@@ -122,6 +125,7 @@ export async function installApiMocks(page: Page, options: MockApiOptions = {}) 
         total: ticketTotal,
         page: pageNum,
         limit,
+        jiraStale: ticketsJiraStale ? true : undefined,
       };
       return json(payload);
     }

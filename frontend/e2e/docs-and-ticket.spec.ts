@@ -7,9 +7,9 @@ test.describe('DocsPage', () => {
     await page.goto('/docs');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible();
-    await expect(page.getByText('Browser session API')).toBeVisible();
-    await expect(page.getByText('POST /api/v1/tickets')).toBeVisible();
-    await expect(page.getByText('X-API-Key')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Browser session API' }).first()).toBeVisible();
+    await expect(page.locator('#public-api')).toContainText('POST /api/v1/tickets');
+    await expect(page.locator('#public-api')).toContainText('X-API-Key');
   });
 });
 
@@ -39,7 +39,8 @@ test.describe('SearchableAssigneeSelect', () => {
   test('loads assignees on create ticket form', async ({ page, mockApi }) => {
     await mockApi({ user: userWithJira });
     await page.goto('/');
-    await page.getByRole('combobox').click();
+    await page.locator('#ticket-title-input').scrollIntoViewIfNeeded();
+    await page.locator('#assignee-select-trigger').click();
     await expect(page.getByRole('option', { name: /Alice Demo/i })).toBeVisible();
   });
 });

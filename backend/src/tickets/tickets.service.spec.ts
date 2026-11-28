@@ -20,7 +20,6 @@ describe('TicketsService', () => {
     jiraIntegration: {
       findUnique: jest.fn().mockResolvedValue({ id: 'ji-1' }),
     },
-    $queryRaw: jest.fn(),
   };
   const jiraIntegration = {
     getAuthForUser: jest.fn().mockResolvedValue({
@@ -93,13 +92,13 @@ describe('TicketsService', () => {
     expect(result.page).toBe(2);
   });
 
-  it('paginates by severity via SQL ordering', async () => {
+  it('loads full project set for severity sort before paging', async () => {
     const tickets = [
       { ...sampleTicket, id: 'crit', severity: Severity.CRITICAL },
       { ...sampleTicket, id: 'high', severity: Severity.HIGH, jiraIssueKey: 'SEC-2' },
     ];
     prisma.ticket.count.mockResolvedValue(2);
-    prisma.$queryRaw.mockResolvedValue(tickets);
+    prisma.ticket.findMany.mockResolvedValue(tickets);
     jira.fetchIssueStatuses.mockResolvedValue(new Map());
 
     const result = await service.list('u1', {
@@ -110,8 +109,10 @@ describe('TicketsService', () => {
       sortOrder: 'desc',
     });
 
-    expect(prisma.$queryRaw).toHaveBeenCalled();
-    expect(prisma.ticket.findMany).not.toHaveBeenCalled();
+    expect(prisma.ticket.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', jiraProjectKey: 'SEC' },
+    });
+    expect(result.items[0].severity).toBe(Severity.CRITICAL);
     expect(result.items).toHaveLength(2);
   });
 

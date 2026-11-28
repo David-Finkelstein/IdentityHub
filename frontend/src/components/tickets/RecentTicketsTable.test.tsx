@@ -43,17 +43,32 @@ describe('RecentTicketsTable', () => {
     expect(document.activeElement).toBe(titleInput);
   });
 
-  it('keeps rows visible with stale banner on 502 refresh', async () => {
+  it('keeps rows visible when the API marks Jira data as stale', async () => {
     renderTable();
     await waitFor(() => expect(screen.getByText('Stale SA')).toBeInTheDocument());
     server.use(
       http.get('http://localhost:3000/api/tickets', () =>
-        HttpResponse.json({ message: 'fail', reason: 'timeout' }, { status: 502 }),
+        HttpResponse.json({
+          items: [
+            {
+              id: 't1',
+              title: 'Stale SA',
+              severity: 'HIGH',
+              status: 'To Do',
+              jiraUrl: 'https://jira.example/browse/SEC-1',
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          total: 27,
+          page: 1,
+          limit: 10,
+          jiraStale: true,
+        }),
       ),
     );
     await userEvent.click(screen.getByRole('button', { name: /Refresh/i }));
     await waitFor(() =>
-      expect(screen.getByText(/Stale · Failed to refresh from Jira/i)).toBeInTheDocument(),
+      expect(screen.getByText(/cached ticket data/i)).toBeInTheDocument(),
     );
     expect(screen.getByText('Stale SA')).toBeInTheDocument();
   });

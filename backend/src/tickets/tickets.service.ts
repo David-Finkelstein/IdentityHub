@@ -99,8 +99,6 @@ export class TicketsService {
     const total = await this.prisma.ticket.count({ where });
 
     let items = await this.loadTicketsForList(
-      userId,
-      query.projectKey,
       where,
       sortBy,
       sortOrder,
@@ -117,8 +115,8 @@ export class TicketsService {
       jiraStale = !(await this.hasJiraIntegration(userId));
     }
 
-    if (sortBy === 'status') {
-      items = this.sortTickets(items, 'status', sortOrder);
+    if (sortBy === 'severity' || sortBy === 'status') {
+      items = this.sortTickets(items, sortBy, sortOrder);
       items = items.slice((page - 1) * limit, page * limit);
     }
 
@@ -257,31 +255,13 @@ export class TicketsService {
   }
 
   private async loadTicketsForList(
-    userId: string,
-    projectKey: string,
     where: Prisma.TicketWhereInput,
     sortBy: 'createdAt' | 'severity' | 'status',
     sortOrder: 'asc' | 'desc',
     page: number,
     limit: number,
   ): Promise<Ticket[]> {
-    if (sortBy === 'severity') {
-      const order = sortOrder === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
-      return this.prisma.$queryRaw<Ticket[]>(Prisma.sql`
-        SELECT *
-        FROM "Ticket"
-        WHERE "userId" = ${userId}::uuid AND "jiraProjectKey" = ${projectKey}
-        ORDER BY CASE "severity"::text
-          WHEN 'CRITICAL' THEN 4
-          WHEN 'HIGH' THEN 3
-          WHEN 'MEDIUM' THEN 2
-          WHEN 'LOW' THEN 1
-          ELSE 0
-        END ${order}, "createdAt" DESC
-        LIMIT ${limit} OFFSET ${(page - 1) * limit}
-      `);
-    }
-    if (sortBy === 'status') {
+    if (sortBy === 'severity' || sortBy === 'status') {
       return this.prisma.ticket.findMany({ where });
     }
     return this.prisma.ticket.findMany({
