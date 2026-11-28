@@ -9,6 +9,7 @@ test.describe('AppLayout', () => {
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Integrations' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Docs' })).toBeVisible();
     await expect(page.getByText(userWithJira.email!)).toBeVisible();
 
     await page.getByRole('link', { name: 'Integrations' }).click();

@@ -1,8 +1,19 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { TICKET_LIST_MAX_LIMIT } from '../tickets.constants';
 
 export class ListTicketsDto {
   @IsString()
+  @MinLength(1)
   projectKey!: string;
 
   @IsOptional()
@@ -15,6 +26,7 @@ export class ListTicketsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(TICKET_LIST_MAX_LIMIT)
   limit?: number = 10;
 
   @IsOptional()
@@ -24,4 +36,10 @@ export class ListTicketsDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   sortOrder?: 'asc' | 'desc' = 'desc';
+
+  /** When false, return cached DB rows without calling Jira for status refresh. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  refresh?: boolean = true;
 }

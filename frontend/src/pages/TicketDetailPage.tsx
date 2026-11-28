@@ -4,12 +4,33 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { ArrowLeft, ExternalLink, Loader2 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { Link, useParams } from 'react-router-dom';
-import { api, type TicketDetail } from '../api/client';
+import { api, getApiErrorMessage, type TicketDetail } from '../api/client';
+import { useAuth } from '../hooks/useAuth';
 import { TicketComments } from '../components/tickets/TicketComments';
 import { SeverityBadge } from '../components/tickets/severity';
 
+function isSafeJiraBrowseUrl(url: string, userSiteUrl?: string | null) {
+  if (!url || url.startsWith('pending:')) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    if (userSiteUrl) {
+      const site = new URL(userSiteUrl);
+      return parsed.hostname === site.hostname;
+    }
+    return parsed.hostname.endsWith('.atlassian.net') || parsed.hostname.endsWith('.jira.com');
+  } catch {
+    return false;
+  }
+}
+
 export function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
 
   const query = useQuery({
     queryKey: ['ticket', id],
@@ -39,9 +60,7 @@ export function TicketDetailPage() {
   }
 
   if (query.isError) {
-    const message = isAxiosError(query.error)
-      ? (query.error.response?.data as { message?: string })?.message ?? query.error.message
-      : 'Could not load ticket';
+    const message = getApiErrorMessage(query.error, 'Could not load ticket');
     const status = isAxiosError(query.error) ? query.error.response?.status : undefined;
     return (
       <div className="space-y-4">
@@ -64,9 +83,17 @@ export function TicketDetailPage() {
     return null;
   }
 
+  const showJiraLink = isSafeJiraBrowseUrl(ticket.jiraUrl, user?.jiraSiteUrl);
+
   return (
     <div className="space-y-6">
       <BackLink />
+
+      {ticket.jiraStale && (
+        <div className="alert-stale" role="status">
+          Cached ticket snapshot · reconnect Jira or retry for live fields.
+        </div>
+      )}
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
@@ -83,15 +110,17 @@ export function TicketDetailPage() {
             Project {ticket.jiraProjectKey} · {ticket.issueType}
           </p>
         </div>
-        <a
-          href={ticket.jiraUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-primary inline-flex shrink-0 items-center gap-2"
-        >
-          Open in Jira
-          <ExternalLink className="h-4 w-4" />
-        </a>
+        {showJiraLink ? (
+          <a
+            href={ticket.jiraUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary inline-flex shrink-0 items-center gap-2"
+          >
+            Open in Jira
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        ) : null}
       </header>
 
       <section className="glass-panel p-6">

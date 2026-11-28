@@ -1,0 +1,1 @@
+CREATE INDEX "Ticket_userId_jiraProjectKey_status_idx" ON "Ticket"("userId", "jiraProjectKey", "status");

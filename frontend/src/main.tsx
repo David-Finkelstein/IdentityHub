@@ -15,7 +15,14 @@ import './index.css';
 
 const e2eHarness = import.meta.env.VITE_E2E_HARNESS === 'true';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+    },
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -53,7 +53,11 @@ export async function installApiMocks(page: Page, options: MockApiOptions = {}) 
   const ticketTotal = options.ticketTotal ?? 27;
   const apiKeys = [...(options.apiKeys ?? [])];
   const ticketsFail502 = options.ticketsFail502 ?? false;
-  let ticketGetCount = 0;
+  let ticketsLoadedOnce = false;
+  const commentsByTicket = new Map<
+    string,
+    { id: string; body: string; authorDisplayName: string; created: string; updated: string }[]
+  >();
 
   await page.route(/\/api(\/|$)/, async (route: Route) => {
     const url = new URL(route.request().url());
@@ -107,10 +111,10 @@ export async function installApiMocks(page: Page, options: MockApiOptions = {}) 
     }
 
     if (path === '/tickets' && method === 'GET') {
-      ticketGetCount += 1;
-      if (ticketsFail502 && ticketGetCount > 1) {
+      if (ticketsFail502 && ticketsLoadedOnce) {
         return json({ message: 'Failed to refresh', reason: 'upstream down' }, 502);
       }
+      ticketsLoadedOnce = true;
       const pageNum = Number(url.searchParams.get('page') ?? 1);
       const limit = Number(url.searchParams.get('limit') ?? 10);
       const payload: PaginatedTickets = {
@@ -200,6 +204,54 @@ export async function installApiMocks(page: Page, options: MockApiOptions = {}) 
       return json({ ok: true });
     }
 
-  return json({ message: `Unhandled mock: ${method} ${path}` }, 404);
+    const commentsMatch = path.match(/^\/tickets\/([^/]+)\/comments$/);
+    if (commentsMatch && method === 'GET') {
+      const ticketId = commentsMatch[1];
+      return json({ comments: commentsByTicket.get(ticketId) ?? [] });
+    }
+    if (commentsMatch && method === 'POST') {
+      const ticketId = commentsMatch[1];
+      const body = route.request().postDataJSON() as { body: string };
+      const now = new Date().toISOString();
+      const comment = {
+        id: `comment-${(commentsByTicket.get(ticketId)?.length ?? 0) + 1}`,
+        body: body.body,
+        authorDisplayName: 'Alice Demo',
+        created: now,
+        updated: now,
+      };
+      const list = commentsByTicket.get(ticketId) ?? [];
+      list.push(comment);
+      commentsByTicket.set(ticketId, list);
+      return json(comment, 201);
+    }
+
+    const ticketIdMatch = path.match(/^\/tickets\/([^/]+)$/);
+    if (ticketIdMatch && method === 'GET') {
+      const id = ticketIdMatch[1];
+      const now = new Date().toISOString();
+      return json({
+        id,
+        title: 'Stale SA',
+        severity: 'HIGH',
+        status: 'To Do',
+        jiraUrl: 'https://jira.example/browse/SEC-1',
+        createdAt: now,
+        updatedAt: now,
+        jiraIssueId: '10001',
+        jiraIssueKey: 'SEC-1',
+        jiraProjectKey: 'SEC',
+        description: 'Rotated credential still in blast radius.',
+        priority: 'High',
+        assignee: { accountId: 'acc-alice', displayName: 'Alice Demo' },
+        reporter: { displayName: 'Alice Demo' },
+        labels: ['nhi'],
+        issueType: 'Task',
+        jiraCreatedAt: now,
+        jiraUpdatedAt: now,
+      });
+    }
+
+    return json({ message: `Unhandled mock: ${method} ${path}` }, 404);
   });
 }

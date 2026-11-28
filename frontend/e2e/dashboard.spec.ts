@@ -39,7 +39,7 @@ test.describe('CreateTicketForm · FormField · SeverityPicker', () => {
     await page.locator('[role="radiogroup"][aria-label="Severity"]').getByText('High').click();
     await page.getByRole('button', { name: 'Create ticket' }).click();
     await expect(page.getByText('Ticket created.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open in Jira' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open in Jira', exact: true }).first()).toBeVisible();
   });
 
   test('gates form when Jira is disconnected', async ({ page, mockApi }) => {

@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-
 const PREFIX = 'ih_live_';
 const MS_PER_DAY = 86_400_000;
+const API_KEY_LAST_USED_THROTTLE_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class ApiKeysService {
@@ -19,10 +19,8 @@ export class ApiKeysService {
   }
 
   expiresAtFromTtlDays(ttlDays?: number) {
-    if (ttlDays == null) {
-      return null;
-    }
-    return new Date(Date.now() + ttlDays * MS_PER_DAY);
+    const days = ttlDays ?? 365;
+    return new Date(Date.now() + days * MS_PER_DAY);
   }
 
   isExpired(expiresAt: Date | null, now = new Date()) {
@@ -32,6 +30,7 @@ export class ApiKeysService {
   async list(userId: string) {
     return this.prisma.apiKey.findMany({
       where: { userId, revokedAt: null },
+      take: 100,
       select: {
         id: true,
         name: true,
@@ -88,10 +87,17 @@ export class ApiKeysService {
     ) {
       return null;
     }
-    await this.prisma.apiKey.update({
-      where: { id: record.id },
-      data: { lastUsedAt: new Date() },
-    });
+    const touch =
+      !record.lastUsedAt ||
+      Date.now() - record.lastUsedAt.getTime() > API_KEY_LAST_USED_THROTTLE_MS;
+    if (touch) {
+      await this.prisma.apiKey
+        .update({
+          where: { id: record.id },
+          data: { lastUsedAt: new Date() },
+        })
+        .catch(() => undefined);
+    }
     return record;
   }
 }

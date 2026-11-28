@@ -1,3 +1,13 @@
+export function normalizeJiraBody(body: unknown): string {
+  if (body == null) {
+    return '';
+  }
+  if (typeof body === 'string') {
+    return body;
+  }
+  return adfToPlainText(body).trim();
+}
+
 export function adfToPlainText(node: unknown): string {
   if (!node || typeof node !== 'object') {
     return '';

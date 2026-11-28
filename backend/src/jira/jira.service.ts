@@ -1,10 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { Severity } from '@prisma/client';
 import { AxiosInstance } from 'axios';
-import { adfToPlainText, plainTextToAdf } from './jira.adf';
+import { normalizeJiraBody, plainTextToAdf } from './jira.adf';
 import { JiraHttpClient, JiraAuth } from './jira-http.client';
-import { mapAxiosJiraError } from './jira.errors';
+import {
+  includePriorityError,
+  mapAxiosJiraError,
+} from './jira.errors';
+import {
+  JIRA_MAX_PROJECT_PAGES,
+  JIRA_PAGE_SIZE,
+  shouldStopPagination,
+} from './jira-pagination';
 import { severityLabels, severityToPriority } from './jira-priority';
+
+const JIRA_STATUS_BATCH = 50;
 
 export type JiraAssignableUser = {
   accountId: string;
@@ -86,7 +96,8 @@ export class JiraService {
   ) {
     const collected: { key: string; name: string }[] = [];
     let startAt = 0;
-    const maxResults = 50;
+    const maxResults = JIRA_PAGE_SIZE;
+    let pageCount = 0;
 
     for (;;) {
       const { data } = await client.get('/project/search', {
@@ -97,10 +108,16 @@ export class JiraService {
         collected.push({ key: project.key, name: project.name });
       }
       const total = typeof data.total === 'number' ? data.total : undefined;
+      pageCount += 1;
       if (
-        page.length === 0 ||
-        data.isLast === true ||
-        (total !== undefined && startAt + page.length >= total)
+        shouldStopPagination(
+          page.length,
+          maxResults,
+          startAt,
+          total,
+          data.isLast,
+        ) ||
+        pageCount >= JIRA_MAX_PROJECT_PAGES
       ) {
         break;
       }
@@ -206,12 +223,10 @@ export class JiraService {
         params: { fields },
       });
       const f = data.fields ?? {};
-      const description =
-        f.description == null
-          ? null
-          : typeof f.description === 'string'
-            ? f.description
-            : adfToPlainText(f.description).trim() || null;
+      const description = (() => {
+        const text = normalizeJiraBody(f.description);
+        return text.length > 0 ? text : null;
+      })();
       return {
         summary: f.summary ?? '',
         description,
@@ -268,12 +283,7 @@ export class JiraService {
           collected.push({
             id: comment.id,
             authorDisplayName: comment.author?.displayName ?? 'Unknown',
-            body:
-              comment.body == null
-                ? ''
-                : typeof comment.body === 'string'
-                  ? comment.body
-                  : adfToPlainText(comment.body).trim(),
+            body: normalizeJiraBody(comment.body),
             created: comment.created ?? '',
             updated: comment.updated ?? comment.created ?? '',
           });
@@ -311,12 +321,7 @@ export class JiraService {
       return {
         id: data.id,
         authorDisplayName: data.author?.displayName ?? 'Unknown',
-        body:
-          data.body == null
-            ? body.trim()
-            : typeof data.body === 'string'
-              ? data.body
-              : adfToPlainText(data.body).trim() || body.trim(),
+        body: normalizeJiraBody(data.body) || body.trim(),
         created: data.created ?? new Date().toISOString(),
         updated: data.updated ?? data.created ?? new Date().toISOString(),
       };
@@ -330,16 +335,20 @@ export class JiraService {
       return new Map<string, string>();
     }
     const client = this.client(auth);
-    const jql = `issuekey in (${issueKeys.map((k) => `"${k}"`).join(',')})`;
+    const map = new Map<string, string>();
+    const uniqueKeys = [...new Set(issueKeys)];
     try {
-      const { data } = await client.post('/search/jql', {
-        jql,
-        maxResults: issueKeys.length,
-        fields: ['status'],
-      });
-      const map = new Map<string, string>();
-      for (const issue of data.issues ?? []) {
-        map.set(issue.key, issue.fields?.status?.name ?? 'Unknown');
+      for (let i = 0; i < uniqueKeys.length; i += JIRA_STATUS_BATCH) {
+        const batch = uniqueKeys.slice(i, i + JIRA_STATUS_BATCH);
+        const jql = `issuekey in (${batch.map((k) => `"${k}"`).join(',')})`;
+        const { data } = await client.post('/search/jql', {
+          jql,
+          maxResults: batch.length,
+          fields: ['status'],
+        });
+        for (const issue of data.issues ?? []) {
+          map.set(issue.key, issue.fields?.status?.name ?? 'Unknown');
+        }
       }
       return map;
     } catch (e) {
@@ -351,11 +360,4 @@ export class JiraService {
     const base = siteUrl.replace(/\/$/, '');
     return `${base}/browse/${issueKey}`;
   }
-}
-
-function includePriorityError(error: unknown): boolean {
-  if (!(error instanceof Object)) return false;
-  const axiosErr = error as { response?: { data?: { errors?: Record<string, string> } } };
-  const errors = axiosErr.response?.data?.errors;
-  return !!errors && Object.keys(errors).some((k) => k.toLowerCase().includes('priority'));
 }

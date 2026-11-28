@@ -1,0 +1,1 @@
+process.env.ENABLE_VALIDATION_PROBE = 'true';

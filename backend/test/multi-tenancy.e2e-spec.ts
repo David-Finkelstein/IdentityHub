@@ -13,6 +13,19 @@ describe('Multi-tenancy (e2e)', () => {
     verifyCredentials: jest.fn().mockResolvedValue(undefined),
     listProjects: jest.fn().mockResolvedValue([{ key: 'SEC', name: 'Security' }]),
     createIssue: jest.fn().mockResolvedValue({ id: '1', key: 'SEC-1', self: '' }),
+    fetchIssue: jest.fn().mockResolvedValue({
+      summary: 'Finding A',
+      description: 'details',
+      status: 'To Do',
+      priority: null,
+      assignee: null,
+      reporter: null,
+      labels: [],
+      issueType: 'Task',
+      projectKey: 'SEC',
+      created: '2020-01-01T00:00:00.000Z',
+      updated: '2020-01-01T00:00:00.000Z',
+    }),
     fetchIssueStatuses: jest.fn().mockResolvedValue(new Map([['SEC-1', 'To Do']])),
     buildIssueUrl: jest.fn(() => 'https://example.atlassian.net/browse/SEC-1'),
   };
@@ -88,5 +101,11 @@ describe('Multi-tenancy (e2e)', () => {
       .set('Cookie', cookieB)
       .expect(200);
     expect(listB.body.items).toEqual([]);
+
+    const ticketId = listA.body.items[0].id as string;
+    await request(app.getHttpServer())
+      .get(`/api/tickets/${ticketId}`)
+      .set('Cookie', cookieB)
+      .expect(404);
   });
 });

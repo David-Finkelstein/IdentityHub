@@ -15,7 +15,12 @@ export class CryptoService implements OnModuleInit {
 
   onModuleInit() {
     const raw = this.config.getOrThrow<string>('ENCRYPTION_KEY');
-    this.key = scryptSync(raw, 'identityhub-salt', 32);
+    const salt =
+      this.config.get<string>('ENCRYPTION_SALT') ?? 'identityhub-dev-salt';
+    if (process.env.NODE_ENV === 'production' && salt === 'identityhub-dev-salt') {
+      throw new Error('Set ENCRYPTION_SALT in production');
+    }
+    this.key = scryptSync(raw, salt, 32);
   }
 
   encrypt(plaintext: string): string {

@@ -108,7 +108,9 @@ describe('ApiKeysService TTL', () => {
     expect(service.expiresAtFromTtlDays(7)?.toISOString()).toBe(
       '2026-01-08T12:00:00.000Z',
     );
-    expect(service.expiresAtFromTtlDays()).toBeNull();
+    expect(service.expiresAtFromTtlDays()?.toISOString()).toBe(
+      '2027-01-01T12:00:00.000Z',
+    );
     jest.useRealTimers();
   });
 });

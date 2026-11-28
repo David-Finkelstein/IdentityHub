@@ -1,15 +1,11 @@
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { isAxiosError } from 'axios';
 import { ArrowRight, ExternalLink, LayoutList, Loader2, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type PaginatedTickets } from '../../api/client';
-import { useAuth } from '../../hooks/useAuth';
+import { api, getApiErrorMessage, type PaginatedTickets } from '../../api/client';
+import { useJiraProjectsQuery } from '../../hooks/useJiraProjectsQuery';
 import { SeverityBadge } from './severity';
 
 type SortBy = 'createdAt' | 'severity' | 'status';
@@ -19,58 +15,25 @@ type Props = {
 };
 
 export function RecentTicketsTable({ projectKey }: Props) {
-  const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortBy>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [staleError, setStaleError] = useState<string | null>(null);
-  const queryClient = useQueryClient();
-
-  const projects = useQuery({
-    queryKey: ['jira', 'projects'],
-    queryFn: async () => {
-      const { data } = await api.get<{ key: string; name: string }[]>('/jira/projects');
-      return data;
-    },
-    enabled: !!user?.hasJiraIntegration,
-    staleTime: 60_000,
-  });
+  const projects = useJiraProjectsQuery();
 
   const projectLabel =
     projects.data?.find((p) => p.key === projectKey)?.name ?? null;
 
   useEffect(() => {
     setPage(1);
-    setStaleError(null);
   }, [projectKey]);
 
   const ticketsQuery = useQuery({
     queryKey: ['tickets', projectKey, page, sortBy, sortOrder],
     queryFn: async () => {
-      try {
-        const { data } = await api.get<PaginatedTickets>('/tickets', {
-          params: { projectKey, page, limit: 10, sortBy, sortOrder },
-        });
-        setStaleError(null);
-        return data;
-      } catch (e) {
-        if (isAxiosError(e) && e.response?.status === 502) {
-          const reason =
-            (e.response?.data as { message?: string; reason?: string })?.reason ??
-            (e.response?.data as { message?: string })?.message ??
-            'Jira unavailable';
-          setStaleError(reason);
-          const cached = queryClient.getQueryData<PaginatedTickets>([
-            'tickets',
-            projectKey,
-            page,
-            sortBy,
-            sortOrder,
-          ]);
-          if (cached) return cached;
-        }
-        throw e;
-      }
+      const { data } = await api.get<PaginatedTickets>('/tickets', {
+        params: { projectKey, page, limit: 10, sortBy, sortOrder },
+      });
+      return data;
     },
     enabled: !!projectKey,
     placeholderData: keepPreviousData,
@@ -81,11 +44,9 @@ export function RecentTicketsTable({ projectKey }: Props) {
   const isInitialLoading = ticketsQuery.isLoading && !data;
   const loadFailed = ticketsQuery.isError && !data;
 
-  const loadErrorMessage =
-    ticketsQuery.error && isAxiosError(ticketsQuery.error)
-      ? ((ticketsQuery.error.response?.data as { message?: string })?.message ??
-        'Failed to load tickets')
-      : 'Failed to load tickets';
+  const loadErrorMessage = ticketsQuery.error
+    ? getApiErrorMessage(ticketsQuery.error, 'Failed to load tickets')
+    : 'Failed to load tickets';
 
   const toggleSort = (col: SortBy) => {
     if (sortBy === col) {
@@ -131,12 +92,12 @@ export function RecentTicketsTable({ projectKey }: Props) {
         </button>
       </div>
 
-      {staleError && (
+      {data?.jiraStale && (
         <div
           className="alert-stale mt-4 flex flex-wrap items-center justify-between gap-2"
           role="alert"
         >
-          <span>Stale · Failed to refresh from Jira ({staleError})</span>
+          <span>Showing cached ticket data · Jira status may be outdated</span>
           <button
             type="button"
             className="link-accent font-medium"
@@ -170,15 +131,15 @@ export function RecentTicketsTable({ projectKey }: Props) {
       ) : (
         <>
           <div
-            className={`mt-4 flex-1 overflow-x-auto ${staleError ? 'opacity-75' : ''}`}
+            className={`mt-4 flex-1 overflow-x-auto ${data?.jiraStale ? 'opacity-75' : ''}`}
           >
             <table className="data-table">
               <colgroup>
-                <col className="w-28" />
-                <col />
-                <col className="w-32" />
-                <col className="w-28" />
-                <col className="w-36" />
+                <col style={{ width: '6.5rem' }} />
+                <col style={{ width: '38%' }} />
+                <col style={{ width: '7.5rem' }} />
+                <col style={{ width: '6.5rem' }} />
+                <col style={{ width: '8rem' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -190,7 +151,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
                       onClick={() => toggleSort('severity')}
                     />
                   </th>
-                  <th>
+                  <th className="whitespace-nowrap">
                     <span className="data-table__th-label">Title</span>
                   </th>
                   <th className="whitespace-nowrap">
@@ -237,8 +198,8 @@ export function RecentTicketsTable({ projectKey }: Props) {
                     <td className="whitespace-nowrap align-middle">
                       <SeverityBadge severity={ticket.severity} />
                     </td>
-                    <td className="max-w-[14rem] font-medium text-white sm:max-w-xs">
-                      <span className="line-clamp-2">{ticket.title}</span>
+                    <td className="font-medium text-white">
+                      <span className="line-clamp-2 break-words">{ticket.title}</span>
                     </td>
                     <td
                       className="whitespace-nowrap text-[var(--color-muted)]"

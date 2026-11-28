@@ -89,7 +89,7 @@ describe('JiraService', () => {
   });
 
   it.each([
-    [401, 'Invalid Jira credentials'],
+    [401, 'Jira credentials are invalid'],
     [404, 'Jira resource not found'],
     [429, 'Jira rate limit exceeded'],
     [503, 'Jira API is unavailable'],

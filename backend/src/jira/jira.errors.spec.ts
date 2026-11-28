@@ -2,10 +2,9 @@ import {
   BadGatewayException,
   BadRequestException,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { AxiosError } from 'axios';
-import { mapAxiosJiraError } from './jira.errors';
+import { JiraCredentialsException, mapAxiosJiraError } from './jira.errors';
 
 function axiosError(status: number, data: unknown = {}) {
   return new AxiosError('fail', undefined, undefined, undefined, {
@@ -24,18 +23,18 @@ describe('mapAxiosJiraError', () => {
     expect(err.message).toContain('Jira API request failed');
   });
 
-  it('maps 403 to unauthorized', () => {
+  it('maps 403 to Jira credentials error', () => {
     expect(mapAxiosJiraError(axiosError(403))).toBeInstanceOf(
-      UnauthorizedException,
+      JiraCredentialsException,
     );
   });
 
-  it('uses Jira errorMessages when present', () => {
+  it('returns generic bad request for 400', () => {
     const err = mapAxiosJiraError(
       axiosError(400, { errorMessages: ['Project SEC is archived'] }),
     );
     expect(err).toBeInstanceOf(BadRequestException);
-    expect(err.message).toContain('Project SEC is archived');
+    expect(err.message).toContain('Jira request failed');
   });
 
   it('falls back to generic bad request', () => {

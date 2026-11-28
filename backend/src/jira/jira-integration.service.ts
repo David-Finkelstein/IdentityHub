@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, PreconditionFailedException } from '@nestjs/common';
 import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JiraAuth } from './jira-http.client';
 import { JiraNotConnectedException } from './jira.errors';
 import { JiraService } from './jira.service';
+import { assertAllowedJiraSiteUrl } from './jira-site-url';
 
 @Injectable()
 export class JiraIntegrationService {
@@ -20,11 +21,20 @@ export class JiraIntegrationService {
     if (!integration) {
       throw new JiraNotConnectedException();
     }
-    return {
-      siteUrl: integration.siteUrl,
-      email: integration.jiraEmail,
-      apiToken: this.crypto.decrypt(integration.encryptedApiToken),
-    };
+    try {
+      return {
+        siteUrl: assertAllowedJiraSiteUrl(integration.siteUrl),
+        email: integration.jiraEmail,
+        apiToken: this.crypto.decrypt(integration.encryptedApiToken),
+      };
+    } catch (e) {
+      if (e instanceof PreconditionFailedException) {
+        throw e;
+      }
+      throw new PreconditionFailedException(
+        'Stored Jira credentials are invalid; reconnect Jira',
+      );
+    }
   }
 
   async connect(
@@ -33,7 +43,7 @@ export class JiraIntegrationService {
     jiraEmail: string,
     apiToken: string,
   ) {
-    const normalizedUrl = siteUrl.replace(/\/$/, '');
+    const normalizedUrl = assertAllowedJiraSiteUrl(siteUrl);
     const auth: JiraAuth = { siteUrl: normalizedUrl, email: jiraEmail, apiToken };
     await this.jira.verifyCredentials(auth);
     const encryptedApiToken = this.crypto.encrypt(apiToken);

@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
@@ -22,23 +23,24 @@ export class AuthService {
     return this.jwt.sign(payload);
   }
 
-  setAuthCookie(res: Response, token: string) {
+  private cookieOptions() {
     const isProd = process.env.NODE_ENV === 'production';
-    res.cookie(AUTH_COOKIE, token, {
+    return {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'lax' as const,
       secure: isProd,
+    };
+  }
+
+  setAuthCookie(res: Response, token: string) {
+    res.cookie(AUTH_COOKIE, token, {
+      ...this.cookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
 
   clearAuthCookie(res: Response) {
-    const isProd = process.env.NODE_ENV === 'production';
-    res.clearCookie(AUTH_COOKIE, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: isProd,
-    });
+    res.clearCookie(AUTH_COOKIE, this.cookieOptions());
   }
 
   async register(
@@ -48,13 +50,22 @@ export class AuthService {
   ) {
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
-      throw new ConflictException('Email already registered');
+      throw new ConflictException('Unable to create account with this email');
     }
     const passwordHash = await bcrypt.hash(password, 12);
-    const user = await this.prisma.user.create({
-      data: { email, passwordHash, name },
-    });
-    return user;
+    try {
+      return await this.prisma.user.create({
+        data: { email, passwordHash, name },
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Unable to create account with this email');
+      }
+      throw e;
+    }
   }
 
   async validateUser(email: string, password: string) {

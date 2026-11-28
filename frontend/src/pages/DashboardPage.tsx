@@ -21,7 +21,7 @@ export function DashboardPage() {
 
       <JiraConnectBanner />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
         <CreateTicketForm projectKey={projectKey} onProjectKeyChange={setProjectKey} />
         <RecentTicketsTable projectKey={projectKey} />
       </div>

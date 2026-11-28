@@ -60,6 +60,7 @@ model Ticket {
   updatedAt       DateTime @updatedAt
 
   @@index([userId, jiraProjectKey, createdAt(sort: Desc)])
+  @@index([userId, jiraProjectKey, status])
 }
 
 model ApiKey {

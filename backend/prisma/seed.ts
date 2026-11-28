@@ -4,6 +4,10 @@ import * as bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('Skipping prisma seed in production');
+    return;
+  }
   const passwordHash = await bcrypt.hash('demo-password-123', 12);
 
   await prisma.user.upsert({

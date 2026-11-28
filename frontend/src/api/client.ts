@@ -1,6 +1,9 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 
 const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+
+export const apiOrigin = baseURL.replace(/\/$/, '');
+export const swaggerDocsUrl = `${apiOrigin}/api/docs`;
 
 export const api = axios.create({
   baseURL: `${baseURL}/api`,
@@ -26,12 +29,30 @@ export type Ticket = {
   createdAt: string;
 };
 
+export const TICKET_SEVERITIES = [
+  'CRITICAL',
+  'HIGH',
+  'MEDIUM',
+  'LOW',
+] as const satisfies readonly Ticket['severity'][];
+
 export type PaginatedTickets = {
   items: Ticket[];
   total: number;
   page: number;
   limit: number;
+  jiraStale?: boolean;
 };
+
+export function getApiErrorMessage(error: unknown, fallback = 'Request failed'): string {
+  if (isAxiosError(error)) {
+    const data = error.response?.data as { message?: string; errors?: Record<string, string> };
+    if (data?.message) return data.message;
+    const firstField = data?.errors && Object.values(data.errors)[0];
+    if (firstField) return firstField;
+  }
+  return fallback;
+}
 
 export type TicketComment = {
   id: string;
@@ -42,6 +63,7 @@ export type TicketComment = {
 };
 
 export type TicketDetail = Ticket & {
+  jiraStale?: boolean;
   updatedAt: string;
   jiraIssueId: string;
   jiraIssueKey: string;

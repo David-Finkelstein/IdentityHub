@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { ApiKeyGuard } from '../api-keys/api-key.guard';
 import { Severity } from '@prisma/client';
@@ -12,6 +13,7 @@ type ApiKeyRequest = Request & { apiKeyUserId: string };
 export class PublicTicketsController {
   constructor(private readonly tickets: TicketsService) {}
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post()
   @HttpCode(201)
   async create(@Req() req: ApiKeyRequest, @Body() dto: PublicCreateTicketDto) {

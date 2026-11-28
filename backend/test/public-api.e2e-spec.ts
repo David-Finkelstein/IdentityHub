@@ -17,6 +17,19 @@ describe('Public API (e2e)', () => {
     createIssue: jest
       .fn()
       .mockResolvedValue({ id: '99', key: 'SEC-99', self: '' }),
+    fetchIssue: jest.fn().mockResolvedValue({
+      summary: 'API ticket',
+      description: 'from scanner',
+      status: 'To Do',
+      priority: null,
+      assignee: null,
+      reporter: null,
+      labels: [],
+      issueType: 'Task',
+      projectKey: 'SEC',
+      created: '2020-01-01T00:00:00.000Z',
+      updated: '2020-01-01T00:00:00.000Z',
+    }),
     buildIssueUrl: jest.fn(() => 'https://example.atlassian.net/browse/SEC-99'),
   };
 
@@ -50,12 +63,15 @@ describe('Public API (e2e)', () => {
         siteUrl: 'https://example.atlassian.net',
         jiraEmail: 'pub@atlassian.net',
         apiToken: 'token',
-      });
+      })
+      .expect((res) => expect([200, 201]).toContain(res.status));
     const keyRes = await request(app.getHttpServer())
       .post('/api/api-keys')
       .set('Cookie', cookie)
-      .send({ name: 'CI' });
-    apiKey = keyRes.body.plaintextKey;
+      .send({ name: 'CI' })
+      .expect(201);
+    apiKey = keyRes.body.plaintextKey as string;
+    expect(apiKey).toMatch(/^ih_live_/);
   });
 
   afterAll(async () => {
