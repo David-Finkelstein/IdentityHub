@@ -90,6 +90,11 @@ describe('TicketsService', () => {
     );
     expect(result.total).toBe(27);
     expect(result.page).toBe(2);
+    expect(result.jiraStale).toBe(false);
+    expect(jira.fetchIssueStatuses).toHaveBeenCalledWith(
+      expect.objectContaining({ siteUrl: 'https://example.atlassian.net' }),
+      [{ key: 'SEC-1', jiraIssueId: '100' }],
+    );
   });
 
   it('loads full project set for severity sort before paging', async () => {

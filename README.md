@@ -5,6 +5,12 @@ TypeScript monorepo: NestJS API + React dashboard for creating NHI findings in J
 ## Quick start
 
 ```bash
+./scripts/dev.sh
+```
+
+Or step by step:
+
+```bash
 docker compose up -d
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env

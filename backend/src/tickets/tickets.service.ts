@@ -299,7 +299,10 @@ export class TicketsService {
     try {
       const statusMap = await this.jira.fetchIssueStatuses(
         auth,
-        items.map((t) => t.jiraIssueKey),
+        items.map((t) => ({
+          key: t.jiraIssueKey,
+          jiraIssueId: t.jiraIssueId,
+        })),
       );
       const next = await Promise.all(
         items.map(async (ticket) => {
@@ -319,7 +322,11 @@ export class TicketsService {
           return ticket;
         }),
       );
-      const stale = items.some((t) => !statusMap.has(t.jiraIssueKey));
+      const stale = items.some(
+        (t) =>
+          !t.jiraIssueKey.startsWith('pending:') &&
+          !statusMap.has(t.jiraIssueKey),
+      );
       return { items: next, stale };
     } catch {
       return { items, stale: true };

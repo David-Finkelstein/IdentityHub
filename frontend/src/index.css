@@ -238,7 +238,7 @@
 
   .data-table {
     width: 100%;
-    min-width: 34rem;
+    min-width: 36rem;
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
@@ -302,6 +302,14 @@
   .data-table tbody td {
     padding: 0.875rem 0.5rem;
     border-bottom: 1px solid rgb(255 255 255 / 0.04);
+  }
+
+  /* Fixed-layout table: clip long values inside col widths (e.g. Created → Status). */
+  .data-table__cell--clip {
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .shimmer {

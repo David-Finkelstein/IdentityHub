@@ -136,10 +136,10 @@ export function RecentTicketsTable({ projectKey }: Props) {
             <table className="data-table">
               <colgroup>
                 <col style={{ width: '6.5rem' }} />
-                <col style={{ width: '38%' }} />
-                <col style={{ width: '7.5rem' }} />
-                <col style={{ width: '6.5rem' }} />
-                <col style={{ width: '8rem' }} />
+                <col style={{ width: '34%' }} />
+                <col style={{ width: '10rem' }} />
+                <col style={{ width: '8.5rem' }} />
+                <col style={{ width: '8.5rem' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -154,7 +154,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
                   <th className="whitespace-nowrap">
                     <span className="data-table__th-label">Title</span>
                   </th>
-                  <th className="whitespace-nowrap">
+                  <th className="data-table__cell--clip">
                     <SortHeader
                       label="Created"
                       active={sortBy === 'createdAt'}
@@ -162,7 +162,7 @@ export function RecentTicketsTable({ projectKey }: Props) {
                       onClick={() => toggleSort('createdAt')}
                     />
                   </th>
-                  <th className="whitespace-nowrap">
+                  <th className="data-table__cell--clip">
                     <SortHeader
                       label="Status"
                       active={sortBy === 'status'}
@@ -202,13 +202,15 @@ export function RecentTicketsTable({ projectKey }: Props) {
                       <span className="line-clamp-2 break-words">{ticket.title}</span>
                     </td>
                     <td
-                      className="whitespace-nowrap text-[var(--color-muted)]"
+                      className="data-table__cell--clip text-[var(--color-muted)]"
                       title={new Date(ticket.createdAt).toLocaleString()}
                     >
                       {formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}
                     </td>
-                    <td className="whitespace-nowrap align-middle">
-                      <span className="pill-muted">{ticket.status}</span>
+                    <td className="data-table__cell--clip align-middle">
+                      <span className="pill-muted inline-block max-w-full truncate" title={ticket.status}>
+                        {ticket.status}
+                      </span>
                     </td>
                     <td className="whitespace-nowrap align-middle text-right">
                       <div className="inline-flex flex-wrap items-center justify-end gap-2">

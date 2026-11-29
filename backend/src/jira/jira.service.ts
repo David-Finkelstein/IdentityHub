@@ -36,6 +36,11 @@ export type JiraIssueResult = {
   self: string;
 };
 
+export type IssueStatusLookup = {
+  key: string;
+  jiraIssueId?: string;
+};
+
 export type JiraIssueComment = {
   id: string;
   authorDisplayName: string;
@@ -330,30 +335,83 @@ export class JiraService {
     }
   }
 
-  async fetchIssueStatuses(auth: JiraAuth, issueKeys: string[]) {
-    if (!issueKeys.length) {
+  async fetchIssueStatuses(auth: JiraAuth, issues: IssueStatusLookup[]) {
+    const uniqueKeys = [
+      ...new Set(
+        issues.map((i) => i.key).filter((k) => k.length > 0 && !k.startsWith('pending:')),
+      ),
+    ];
+    if (!uniqueKeys.length) {
       return new Map<string, string>();
     }
     const client = this.client(auth);
     const map = new Map<string, string>();
-    const uniqueKeys = [...new Set(issueKeys)];
+    const reconcileIdByKey = new Map<string, number>();
+    for (const issue of issues) {
+      const reconcileId = this.parseReconcileIssueId(issue.jiraIssueId);
+      if (reconcileId !== null) {
+        reconcileIdByKey.set(issue.key, reconcileId);
+      }
+    }
     try {
       for (let i = 0; i < uniqueKeys.length; i += JIRA_STATUS_BATCH) {
         const batch = uniqueKeys.slice(i, i + JIRA_STATUS_BATCH);
+        const reconcileIssues = batch
+          .map((key) => reconcileIdByKey.get(key))
+          .filter((id): id is number => id !== undefined);
         const jql = `issuekey in (${batch.map((k) => `"${k}"`).join(',')})`;
-        const { data } = await client.post('/search/jql', {
+        const body: {
+          jql: string;
+          maxResults: number;
+          fields: string[];
+          reconcileIssues?: number[];
+        } = {
           jql,
           maxResults: batch.length,
           fields: ['status'],
-        });
+        };
+        if (reconcileIssues.length > 0) {
+          body.reconcileIssues = reconcileIssues;
+        }
+        const { data } = await client.post('/search/jql', body);
         for (const issue of data.issues ?? []) {
           map.set(issue.key, issue.fields?.status?.name ?? 'Unknown');
+        }
+      }
+      const missingKeys = uniqueKeys.filter((key) => !map.has(key));
+      for (const key of missingKeys) {
+        try {
+          const status = await this.fetchIssueStatusName(client, key);
+          map.set(key, status);
+        } catch {
+          // Search + direct fetch both failed; caller marks row stale.
         }
       }
       return map;
     } catch (e) {
       throw mapAxiosJiraError(e);
     }
+  }
+
+  private parseReconcileIssueId(jiraIssueId?: string): number | null {
+    if (!jiraIssueId || jiraIssueId.startsWith('pending:')) {
+      return null;
+    }
+    const id = Number(jiraIssueId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return null;
+    }
+    return id;
+  }
+
+  private async fetchIssueStatusName(
+    client: AxiosInstance,
+    issueKey: string,
+  ): Promise<string> {
+    const { data } = await client.get(`/issue/${encodeURIComponent(issueKey)}`, {
+      params: { fields: 'status' },
+    });
+    return data.fields?.status?.name ?? 'Unknown';
   }
 
   buildIssueUrl(siteUrl: string, issueKey: string) {
