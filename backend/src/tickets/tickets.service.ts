@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Severity, Ticket } from '@prisma/client';
+import { Prisma, Ticket } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { JiraIntegrationService } from '../jira/jira-integration.service';
 import { JiraNotConnectedException } from '../jira/jira.errors';
@@ -18,13 +18,6 @@ import {
   DEFAULT_TICKET_STATUS,
   TICKET_LIST_MAX_LIMIT,
 } from './tickets.constants';
-
-const SEVERITY_ORDER: Record<Severity, number> = {
-  CRITICAL: 4,
-  HIGH: 3,
-  MEDIUM: 2,
-  LOW: 1,
-};
 
 @Injectable()
 export class TicketsService {
@@ -113,11 +106,6 @@ export class TicketsService {
       jiraStale = syncResult.stale;
     } else if (items.length > 0) {
       jiraStale = !(await this.hasJiraIntegration(userId));
-    }
-
-    if (sortBy === 'severity' || sortBy === 'status') {
-      items = this.sortTickets(items, sortBy, sortOrder);
-      items = items.slice((page - 1) * limit, page * limit);
     }
 
     return { items, total, page, limit, jiraStale };
@@ -235,23 +223,11 @@ export class TicketsService {
     if (sortBy === 'status') {
       return { status: sortOrder };
     }
+    if (sortBy === 'severity') {
+      // Enum declaration order is CRITICAL..LOW; invert so desc lists highest severity first.
+      return { severity: sortOrder === 'desc' ? 'asc' : 'desc' };
+    }
     return { createdAt: sortOrder };
-  }
-
-  private sortTickets(
-    items: Ticket[],
-    sortBy: 'severity' | 'status',
-    sortOrder: 'asc' | 'desc',
-  ) {
-    const sorted = [...items].sort((a, b) => {
-      if (sortBy === 'severity') {
-        const cmp = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
-        return sortOrder === 'asc' ? cmp : -cmp;
-      }
-      const cmp = a.status.localeCompare(b.status);
-      return sortOrder === 'asc' ? cmp : -cmp;
-    });
-    return sorted;
   }
 
   private async loadTicketsForList(
@@ -261,9 +237,6 @@ export class TicketsService {
     page: number,
     limit: number,
   ): Promise<Ticket[]> {
-    if (sortBy === 'severity' || sortBy === 'status') {
-      return this.prisma.ticket.findMany({ where });
-    }
     return this.prisma.ticket.findMany({
       where,
       skip: (page - 1) * limit,

@@ -97,7 +97,7 @@ describe('TicketsService', () => {
     );
   });
 
-  it('loads full project set for severity sort before paging', async () => {
+  it('paginates severity sort in the database', async () => {
     const tickets = [
       { ...sampleTicket, id: 'crit', severity: Severity.CRITICAL },
       { ...sampleTicket, id: 'high', severity: Severity.HIGH, jiraIssueKey: 'SEC-2' },
@@ -116,12 +116,15 @@ describe('TicketsService', () => {
 
     expect(prisma.ticket.findMany).toHaveBeenCalledWith({
       where: { userId: 'u1', jiraProjectKey: 'SEC' },
+      skip: 0,
+      take: 10,
+      orderBy: { severity: 'asc' },
     });
     expect(result.items[0].severity).toBe(Severity.CRITICAL);
     expect(result.items).toHaveLength(2);
   });
 
-  it('loads full project set for status sort before paging', async () => {
+  it('paginates status sort in the database', async () => {
     prisma.ticket.count.mockResolvedValue(12);
     prisma.ticket.findMany.mockResolvedValue([sampleTicket]);
     jira.fetchIssueStatuses.mockResolvedValue(new Map([['SEC-1', 'Done']]));
@@ -137,10 +140,10 @@ describe('TicketsService', () => {
 
     expect(prisma.ticket.findMany).toHaveBeenCalledWith({
       where: { userId: 'u1', jiraProjectKey: 'SEC' },
+      skip: 5,
+      take: 5,
+      orderBy: { status: 'asc' },
     });
-    expect(prisma.ticket.findMany).not.toHaveBeenCalledWith(
-      expect.objectContaining({ skip: expect.anything() }),
-    );
   });
 
   it('returns ticket detail merged with Jira fields', async () => {

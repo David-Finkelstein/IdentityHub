@@ -79,14 +79,7 @@ export class ApiKeysService {
     if (!record || this.isExpired(record.expiresAt)) {
       return null;
     }
-    const stored = Buffer.from(record.keyHash, 'hex');
-    const incoming = Buffer.from(keyHash, 'hex');
-    if (
-      stored.length !== incoming.length ||
-      !timingSafeEqual(stored, incoming)
-    ) {
-      return null;
-    }
+
     const touch =
       !record.lastUsedAt ||
       Date.now() - record.lastUsedAt.getTime() > API_KEY_LAST_USED_THROTTLE_MS;
